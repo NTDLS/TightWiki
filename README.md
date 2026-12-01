@@ -17,6 +17,8 @@ The first thing that comes to mind is a Wiki but for some reason I can never fin
 
 :anguished: Its been like a modern retelling of Sisyphus, only this time the stone is RegEx.
 
+:lock: When debugging locally, the username is `admin@tightwiki.com` and the password is `DebuggingGal0re!`.
+
 # :astonished: Features (some of them anyway)
 * MIT license, you can use it for free at home or at your business.
 * Open source, you can make changes, submit fixes or just make suggestions.
