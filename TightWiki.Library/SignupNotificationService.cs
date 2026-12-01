@@ -9,7 +9,9 @@ namespace TightWiki.Library
 {
     /// <summary>
     /// Emails the administrators when a new account has signed up, if "Notify Administrators of New Signup" is enabled.
-    /// A failure to send is logged and never thrown, so that it cannot get in the way of the signup.
+    /// A failure to send is logged and never thrown, so that it cannot get in the way of the signup,
+    /// and a failure to send to one administrator does not stop the others from being notified.
+    /// Callers run it in the background so that the signup does not wait on the mail server.
     /// </summary>
     public class SignupNotificationService(
         ITwConfigurationRepository configurationRepository,
@@ -58,7 +60,14 @@ namespace TightWiki.Library
                 {
                     if (await usersRepository.IsUserMemberOfAdministrators(user.UserId))
                     {
-                        await emailSender.SendEmailAsync(user.EmailAddress, emailSubject, emailTemplate.ToString());
+                        try
+                        {
+                            await emailSender.SendEmailAsync(user.EmailAddress, emailSubject, emailTemplate.ToString());
+                        }
+                        catch (Exception ex)
+                        {
+                            logger.LogError(ex, "Failed to notify administrator {EmailAddress} of the new signup.", user.EmailAddress);
+                        }
                     }
                 }
             }

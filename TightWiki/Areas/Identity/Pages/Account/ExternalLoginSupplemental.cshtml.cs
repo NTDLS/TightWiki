@@ -200,7 +200,7 @@ namespace TightWiki.Areas.Identity.Pages.Account
 
                 await _usersRepository.UpsertUserClaims(_userManager, user, claimsToAdd);
 
-                await _signupNotificationService.NotifyAdministrators(Guid.Parse(user.Id));
+                _ = Task.Run(() => _signupNotificationService.NotifyAdministrators(Guid.Parse(user.Id)));
 
                 await SignInManager.SignInAsync(user, isPersistent: false);
             }

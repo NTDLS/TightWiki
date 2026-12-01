@@ -228,7 +228,7 @@ namespace TightWiki.Areas.Identity.Pages.Account
 
                         await _usersRepository.UpsertUserClaims(_userManager, user, claimsToAdd);
 
-                        await _signupNotificationService.NotifyAdministrators(Guid.Parse(userId));
+                        _ = Task.Run(() => _signupNotificationService.NotifyAdministrators(Guid.Parse(userId)));
 
                         if (_userManager.Options.SignIn.RequireConfirmedAccount)
                         {

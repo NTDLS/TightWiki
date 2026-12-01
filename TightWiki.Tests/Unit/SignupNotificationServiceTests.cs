@@ -18,10 +18,11 @@ namespace TightWiki.Tests.Unit
         {
             public List<(string To, string Subject, string Body)> Sent { get; } = new();
             public bool ThrowOnSend { get; set; }
+            public string? ThrowOnSendTo { get; set; }
 
             public Task SendEmailAsync(string email, string subject, string htmlMessage)
             {
-                if (ThrowOnSend)
+                if (ThrowOnSend || email == ThrowOnSendTo)
                 {
                     throw new Exception("The mail server is down.");
                 }
@@ -152,6 +153,26 @@ namespace TightWiki.Tests.Unit
 
             await CreateService().NotifyAdministrators(newUserId);
 
+            Assert.Contains(LogLevel.Error, _logger.Levels);
+        }
+
+        [Fact]
+        public async Task AFailureToSendToOneAdministratorDoesNotStopTheOthers()
+        {
+            await SetNotificationEnabled(true);
+
+            var secondAdministratorId = await CreateSignedUpAccount("Another Administrator " + Guid.NewGuid().ToString("N"));
+            await fixture.Artifacts.DatabaseManager.UsersRepository.AddRoleMemberByname(secondAdministratorId, "Administrator");
+
+            var newUserId = await CreateSignedUpAccount("Partly Unlucky Signup " + Guid.NewGuid().ToString("N"));
+
+            var administrators = await GetAdministratorEmailAddresses();
+            Assert.True(administrators.Count >= 2);
+            _emailSender.ThrowOnSendTo = administrators[0];
+
+            await CreateService().NotifyAdministrators(newUserId);
+
+            Assert.Equal(administrators.Skip(1).Order(), _emailSender.Sent.Select(o => o.To).Order());
             Assert.Contains(LogLevel.Error, _logger.Levels);
         }
     }
