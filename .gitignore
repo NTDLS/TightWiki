@@ -156,3 +156,7 @@ TightWiki.TranslationSite/App_Data/
 
 # Uploads still being received, never part of the wiki content.
 Data/Attachments/.incoming/
+
+TranslationAdditions/bin/
+
+TranslationAdditions/obj/

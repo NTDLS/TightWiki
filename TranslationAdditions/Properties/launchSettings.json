@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "TranslationAdditions": {
+      "commandName": "Project",
+      "commandLineArgs": "\"C:\\NTDLS\\TightWiki\""
+    }
+  }
+}
