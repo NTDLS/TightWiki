@@ -1,6 +1,5 @@
 ﻿using Dapper;
 using Microsoft.Data.Sqlite;
-using TightWiki.Library;
 
 namespace TranslationAdditions
 {
@@ -15,8 +14,6 @@ namespace TranslationAdditions
             }
 
             string rootPath = args[0];
-
-            //C:\NTDLS\TightWiki\TightWiki\Translations\Translations.db
 
             try
             {
