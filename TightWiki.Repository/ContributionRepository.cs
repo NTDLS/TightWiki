@@ -45,6 +45,34 @@ namespace TightWiki.Repository
             => await _pagesFactory.QueryAsync<TwNamespaceContribution>("GetContributionsByNamespaceByUserId.sql", new { UserId = userId });
 
         /// <summary>
+        /// Returns the number of edits of a user for each day with an edit, oldest first, for the whole history.
+        /// Active days, the first edit, streaks, the heatmap and the months are all derived from this one series.
+        /// </summary>
+        //The days are UTC days, not days in the time zone of the user.
+        //PageRevision.ModifiedByUserId has no index, so the query scans the table.
+        public async Task<List<TwContributionCount>> GetEditsPerDayByUserId(Guid userId)
+            => await _pagesFactory.QueryAsync<TwContributionCount>("GetEditsPerDayByUserId.sql", new { UserId = userId });
+
+        /// <summary>
+        /// Returns the pages with the most revisions made by a user, the most edited first.
+        /// </summary>
+        public async Task<List<TwMostEditedPage>> GetMostEditedPagesByUserId(Guid userId, int topCount = 5)
+            => await _pagesFactory.QueryAsync<TwMostEditedPage>("GetMostEditedPagesByUserId.sql", new { UserId = userId, TopCount = topCount });
+
+        /// <summary>
+        /// Returns the total views of the pages created by a user, or null if no view statistics
+        /// exist for any of them (nothing has been viewed or the statistics are not collected).
+        /// </summary>
+        public async Task<int?> GetViewsOfCreatedPagesByUserId(Guid userId)
+        {
+            return await _pagesFactory.EphemeralAsync(async o =>
+            {
+                using var statistics_db = o.Attach("statistics.db", "statistics_db");
+                return await o.ExecuteScalarAsync<int?>("GetViewsOfCreatedPagesByUserId.sql", new { UserId = userId });
+            });
+        }
+
+        /// <summary>
         /// Returns one page of the contribution leaderboard. Only users with a profile and at least one contribution are listed.
         /// The default order is the most revisions first.
         /// </summary>

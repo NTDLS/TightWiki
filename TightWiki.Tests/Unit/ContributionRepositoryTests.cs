@@ -89,6 +89,96 @@ namespace TightWiki.Tests.Unit
         }
 
         [Fact]
+        public async Task UserWithoutEditsHasNoChartData()
+        {
+            var userId = await CreateUser();
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+
+            Assert.Empty(await repository.GetEditsPerDayByUserId(userId));
+            Assert.Empty(await repository.GetMostEditedPagesByUserId(userId));
+            Assert.Null(await repository.GetViewsOfCreatedPagesByUserId(userId));
+        }
+
+        [Fact]
+        public async Task EditsAreCountedPerDay()
+        {
+            var userId = await CreateUser();
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var name = $"Contribution {Guid.NewGuid():N}";
+
+            var page = await SavePage(userId, name);
+            await SavePage(userId, name, page.Id, " (edited)");
+            await SavePage(userId, name, page.Id, " (edited again)");
+            var deletedPage = await SavePage(userId, $"Contribution deleted {Guid.NewGuid():N}");
+            await fixture.Artifacts.DatabaseManager.PageRepository.MovePageToDeletedById(deletedPage.Id, userId);
+
+            //Move the first revision of the user to an old date.
+            await fixture.Artifacts.DatabaseManager.PageRepository.PagesFactory.ExecuteAsync(
+                "UPDATE PageRevision SET ModifiedDate = @OldDate WHERE rowid = (SELECT MIN(rowid) FROM PageRevision WHERE ModifiedByUserId = @UserId)",
+                new { OldDate = new DateTime(2025, 3, 15, 23, 59, 0), UserId = userId });
+
+            var days = await repository.GetEditsPerDayByUserId(userId);
+            Assert.Equal(2, days.Count);
+            Assert.Equal(new DateTime(2025, 3, 15), days[0].Date);
+            Assert.Equal(1, days[0].Count);
+            Assert.Equal(DateTime.UtcNow.Date, days[1].Date);
+            Assert.Equal(2, days[1].Count);
+
+        }
+
+        [Fact]
+        public async Task MostEditedPagesAreOrderedAndLimited()
+        {
+            var userId = await CreateUser();
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var mostEditedName = $"Contribution most {Guid.NewGuid():N}";
+
+            var mostEdited = await SavePage(userId, mostEditedName);
+            await SavePage(userId, mostEditedName, mostEdited.Id, " (edited)");
+            await SavePage(userId, mostEditedName, mostEdited.Id, " (edited again)");
+            for (int i = 0; i < 5; i++)
+            {
+                await SavePage(userId, $"Contribution other {i} {Guid.NewGuid():N}");
+            }
+            var deletedPage = await SavePage(userId, $"Contribution deleted {Guid.NewGuid():N}");
+            await fixture.Artifacts.DatabaseManager.PageRepository.MovePageToDeletedById(deletedPage.Id, userId);
+
+            var pages = await repository.GetMostEditedPagesByUserId(userId);
+
+            Assert.Equal(5, pages.Count);
+            Assert.Equal(mostEditedName, pages[0].Name);
+            Assert.Equal(TwNamespaceNavigation.CleanAndValidate(mostEditedName), pages[0].Navigation);
+            Assert.Equal(3, pages[0].Revisions);
+            Assert.DoesNotContain(pages, o => o.Name == deletedPage.Name);
+            Assert.Single(await repository.GetMostEditedPagesByUserId(userId, 1));
+        }
+
+        [Fact]
+        public async Task ViewsOfCreatedPagesAreSummed()
+        {
+            var author = await CreateUser();
+            var editor = await CreateUser();
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var statistics = fixture.Artifacts.DatabaseManager.StatisticsRepository;
+
+            var first = await SavePage(author, $"Contribution views {Guid.NewGuid():N}");
+            var second = await SavePage(author, $"Contribution views {Guid.NewGuid():N}");
+            var deletedPage = await SavePage(author, $"Contribution deleted {Guid.NewGuid():N}");
+            await statistics.IncrementPageViewCount(deletedPage.Id);
+            await fixture.Artifacts.DatabaseManager.PageRepository.MovePageToDeletedById(deletedPage.Id, author);
+            await SavePage(editor, first.Name, first.Id, " (edited by editor)");
+
+            //Saving a page may already create its statistics, so only the difference is checked.
+            var viewsBefore = await repository.GetViewsOfCreatedPagesByUserId(author) ?? 0;
+            await statistics.IncrementPageViewCount(first.Id);
+            await statistics.IncrementPageViewCount(first.Id);
+            await statistics.IncrementPageViewCount(second.Id);
+
+            Assert.Equal(viewsBefore + 3, await repository.GetViewsOfCreatedPagesByUserId(author));
+            Assert.Null(await repository.GetViewsOfCreatedPagesByUserId(editor));
+        }
+
+        [Fact]
         public async Task UserWithoutContributionsHasNoNamespaces()
         {
             var userId = await CreateUser();
