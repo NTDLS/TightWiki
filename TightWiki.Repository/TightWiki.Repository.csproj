@@ -233,6 +233,10 @@
 		<EmbeddedResource Include="Scripts\GetContributionSummaryByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionsByNamespaceByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionLeaderboardPaged.sql" />
+		<EmbeddedResource Include="Scripts\GetWikiSummary.sql" />
+		<EmbeddedResource Include="Scripts\GetWikiMonthlyTrends.sql" />
+		<EmbeddedResource Include="Scripts\GetWikiEditsPerDay.sql" />
+		<EmbeddedResource Include="Scripts\GetWikiTopNamespaces.sql" />
 		<EmbeddedResource Include="Scripts\GetEditsPerDayByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetMostEditedPagesByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetViewsOfCreatedPagesByUserId.sql" />

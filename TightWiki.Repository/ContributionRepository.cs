@@ -73,6 +73,42 @@ namespace TightWiki.Repository
         }
 
         /// <summary>
+        /// Returns the totals, the monthly trends of the last 24 months, the daily edits and the most edited namespaces
+        /// of the last 12 months of the whole wiki.
+        /// Only edits of users with a profile are counted.
+        /// </summary>
+        //The trends are calculated on every view and scan the whole PageRevision table.
+        public async Task<TwWikiTrends> GetWikiTrends(int topNamespaceCount = 10)
+        {
+            var now = DateTime.UtcNow;
+            var param = new
+            {
+                RecentSince = now.AddDays(-30),
+                MonthlySince = new DateTime(now.Year, now.Month, 1).AddMonths(-23),
+                DailySince = now.Date.AddYears(-1).AddDays(1),
+                TopCount = topNamespaceCount
+            };
+
+            return await _pagesFactory.EphemeralAsync(async o =>
+            {
+                using var users_db = o.Attach("users.db", "users_db");
+
+                var monthly = await o.QueryAsync<TwWikiMonthlyCount>("GetWikiMonthlyTrends.sql", param);
+                //The daily edits cover the 24 months, the months are summed from them and the heatmap uses the last 12 months.
+                var daily = await o.QueryAsync<TwContributionCount>("GetWikiEditsPerDay.sql", param);
+
+                var trends = await o.QuerySingleAsync<TwWikiTrends>("GetWikiSummary.sql", param);
+                trends.MonthlyEdits = ContributionCalculator.FillMissingMonths(daily, now, 24);
+                trends.MonthlyPages = ContributionCalculator.FillMissingMonths(monthly.Where(m => m.Metric == "Pages"), now, 24);
+                trends.MonthlyRegistrations = ContributionCalculator.FillMissingMonths(monthly.Where(m => m.Metric == "Registrations"), now, 24);
+                trends.MonthlyContributors = ContributionCalculator.FillMissingMonths(monthly.Where(m => m.Metric == "Contributors"), now, 24);
+                trends.DailyEdits = ContributionCalculator.FillMissingDays(daily, param.DailySince, now);
+                trends.TopNamespaces = await o.QueryAsync<TwNamespaceEdits>("GetWikiTopNamespaces.sql", param);
+                return trends;
+            });
+        }
+
+        /// <summary>
         /// Returns one page of the contribution leaderboard. Only users with a profile and at least one contribution are listed.
         /// The default order is the most revisions first.
         /// </summary>

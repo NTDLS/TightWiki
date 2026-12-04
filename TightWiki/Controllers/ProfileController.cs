@@ -338,8 +338,20 @@ namespace TightWiki.Controllers
                 var model = new LeaderboardViewModel()
                 {
                     Entries = await contributionRepository.GetContributionLeaderboardPaged(pageNumber, orderBy, orderByDirection),
-                    LinkToProfiles = WikiConfiguration.EnablePublicProfiles
+                    LinkToProfiles = WikiConfiguration.EnablePublicProfiles,
+                    Trends = await contributionRepository.GetWikiTrends()
                 };
+
+                foreach (var day in model.Trends.DailyEdits)
+                {
+                    model.HeatmapValues.Add(day.Count);
+                    model.HeatmapTotal += day.Count;
+                }
+                if (model.Trends.TopNamespaces.Count > 0)
+                {
+                    //The namespaces are ordered by the edits, so the first one has the most.
+                    model.MaxNamespaceEdits = model.Trends.TopNamespaces[0].Edits;
+                }
 
                 var firstEntry = model.Entries.FirstOrDefault();
                 if (firstEntry != null)

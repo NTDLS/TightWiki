@@ -223,6 +223,104 @@ namespace TightWiki.Tests.Unit
             Assert.Equal(1, edited.PagesContributedTo);
         }
 
+        [Fact]
+        public async Task WikiTrendsCountNewActivityAndSkipDeletedPages()
+        {
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var before = await repository.GetWikiTrends();
+
+            var first = await CreateUser();
+            var second = await CreateUser();
+            var page = await SavePage(first, $"Trend {Guid.NewGuid():N}");
+            await SavePage(first, page.Navigation, page.Id, " (edited)");
+            await SavePage(second, page.Navigation, page.Id, " (edited by second)");
+            var deletedPage = await SavePage(first, $"Trend deleted {Guid.NewGuid():N}");
+            await fixture.Artifacts.DatabaseManager.PageRepository.MovePageToDeletedById(deletedPage.Id, first);
+
+            var after = await repository.GetWikiTrends();
+
+            //Summary: 3 revisions, 1 page, 2 new profiles and 2 contributors (the first one edited twice).
+            Assert.Equal(before.TotalEdits + 3, after.TotalEdits);
+            Assert.Equal(before.TotalPages + 1, after.TotalPages);
+            Assert.Equal(before.RegisteredUsers + 2, after.RegisteredUsers);
+            Assert.Equal(before.ActiveContributors + 2, after.ActiveContributors);
+
+            //Monthly trends: 24 months, the last one is the current month. Contributors are distinct users, not edits.
+            Assert.Equal(24, after.MonthlyEdits.Count);
+            Assert.Equal(new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1), after.MonthlyEdits[23].Date);
+            Assert.Equal(before.MonthlyEdits[23].Count + 3, after.MonthlyEdits[23].Count);
+            Assert.Equal(before.MonthlyPages[23].Count + 1, after.MonthlyPages[23].Count);
+            Assert.Equal(before.MonthlyRegistrations[23].Count + 2, after.MonthlyRegistrations[23].Count);
+            Assert.Equal(before.MonthlyContributors[23].Count + 2, after.MonthlyContributors[23].Count);
+
+            //Daily edits: one entry per day of the last 12 months, ending today.
+            Assert.Equal(DateTime.UtcNow.Date, after.DailyEdits.Last().Date);
+            Assert.Equal(DateTime.UtcNow.Date.AddYears(-1).AddDays(1), after.DailyEdits[0].Date);
+            Assert.Equal(before.DailyEdits.Last().Count + 3, after.DailyEdits.Last().Count);
+        }
+
+        [Fact]
+        public async Task WikiTrendsSkipEditsOfUsersWithoutProfile()
+        {
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var namespaceName = $"Ns{Guid.NewGuid():N}";
+            var before = await repository.GetWikiTrends(100000);
+
+            //The user has no profile, so the page counts but its edits do not.
+            await SavePage(Guid.NewGuid(), $"{namespaceName}::Orphan");
+
+            var after = await repository.GetWikiTrends(100000);
+
+            Assert.Equal(before.TotalEdits, after.TotalEdits);
+            Assert.Equal(before.ActiveContributors, after.ActiveContributors);
+            Assert.Equal(before.TotalPages + 1, after.TotalPages);
+            Assert.Equal(before.MonthlyEdits.Last().Count, after.MonthlyEdits.Last().Count);
+            Assert.Equal(before.MonthlyContributors.Last().Count, after.MonthlyContributors.Last().Count);
+            Assert.Equal(before.DailyEdits.Last().Count, after.DailyEdits.Last().Count);
+            Assert.DoesNotContain(after.TopNamespaces, o => o.Namespace == namespaceName);
+        }
+
+        [Fact]
+        public async Task WikiTrendsPlaceOldEditsInTheirMonthAndDay()
+        {
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var userId = await CreateUser();
+            var oldDate = DateTime.UtcNow.Date.AddMonths(-5).AddHours(12);
+            var before = await repository.GetWikiTrends();
+
+            var page = await SavePage(userId, $"Trend old {Guid.NewGuid():N}");
+            await fixture.Artifacts.DatabaseManager.PageRepository.PagesFactory.ExecuteAsync(
+                "UPDATE PageRevision SET ModifiedDate = @OldDate WHERE PageId = @PageId",
+                new { OldDate = oldDate, PageId = page.Id });
+
+            var after = await repository.GetWikiTrends();
+
+            var month = new DateTime(oldDate.Year, oldDate.Month, 1);
+            Assert.Equal(before.MonthlyEdits.Single(o => o.Date == month).Count + 1, after.MonthlyEdits.Single(o => o.Date == month).Count);
+            Assert.Equal(before.MonthlyContributors.Single(o => o.Date == month).Count + 1, after.MonthlyContributors.Single(o => o.Date == month).Count);
+            Assert.Equal(before.DailyEdits.Single(o => o.Date == oldDate.Date).Count + 1, after.DailyEdits.Single(o => o.Date == oldDate.Date).Count);
+        }
+
+        [Fact]
+        public async Task WikiTrendsListMostEditedNamespaces()
+        {
+            var userId = await CreateUser();
+            var namespaceName = $"Ns{Guid.NewGuid():N}";
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+
+            var page = await SavePage(userId, $"{namespaceName}::One");
+            await SavePage(userId, $"{namespaceName}::One", page.Id, " (edited)");
+            await SavePage(userId, $"{namespaceName}::Two");
+            var deletedPage = await SavePage(userId, $"{namespaceName}::Gone");
+            await fixture.Artifacts.DatabaseManager.PageRepository.MovePageToDeletedById(deletedPage.Id, userId);
+
+            var namespaces = (await repository.GetWikiTrends(100000)).TopNamespaces;
+
+            Assert.Equal(3, namespaces.Single(o => o.Namespace == namespaceName).Edits);
+            Assert.Equal(namespaces.OrderByDescending(o => o.Edits).Select(o => o.Edits), namespaces.Select(o => o.Edits));
+            Assert.Single((await repository.GetWikiTrends(1)).TopNamespaces);
+        }
+
         private async Task<List<TwContributionLeaderboardEntry>> GetWholeLeaderboard(string? orderBy = null, string? orderByDirection = null)
         {
             return await fixture.Artifacts.DatabaseManager.ContributionRepository.GetContributionLeaderboardPaged(1, orderBy, orderByDirection, 100000);

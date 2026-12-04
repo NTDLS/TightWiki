@@ -73,7 +73,7 @@ namespace TightWiki.Repository.Helpers
 
         /// <summary>
         /// Returns one entry for each of the "monthCount" months ending with the month of "lastMonth",
-        /// zero for months without an edit. The counts are per day and the days of a month are summed.
+        /// zero for months without an edit. The counts are per day (or per month) and the entries of a month are summed.
         /// The date of an entry is the first day of its month.
         /// </summary>
         public static List<TwContributionCount> FillMissingMonths(IEnumerable<TwContributionCount> counts, DateTime lastMonth, int monthCount)

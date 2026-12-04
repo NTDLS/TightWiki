@@ -1,4 +1,6 @@
+@using System.Globalization
 @using TightWiki
+@using TightWiki.Library
 @using TightWiki.Plugin
 @using TightWiki.Plugin.Interfaces
 @using TightWiki.Plugin.Library
@@ -11,6 +13,24 @@
     Layout = "_Layout";
     var sessionState = ViewData["SessionState"] as TightWiki.TwSessionState ?? throw new Exception("Wiki State Context cannot be null.");
     int rank = Model.FirstRank;
+    var monthlyCharts = new[]
+    {
+        new { Title = Localize("Edits"), Series = Model.Trends.MonthlyEdits,
+              AriaLabel = Localize("Edits per month in the last 24 months, total {0}", Model.Trends.MonthlyEdits.Sum(o => o.Count)) },
+        new { Title = Localize("New pages"), Series = Model.Trends.MonthlyPages,
+              AriaLabel = Localize("New pages per month in the last 24 months, total {0}", Model.Trends.MonthlyPages.Sum(o => o.Count)) },
+        new { Title = Localize("New registrations"), Series = Model.Trends.MonthlyRegistrations,
+              AriaLabel = Localize("New registrations per month in the last 24 months, total {0}", Model.Trends.MonthlyRegistrations.Sum(o => o.Count)) },
+        new { Title = Localize("Active contributors"), Series = Model.Trends.MonthlyContributors,
+              AriaLabel = Localize("Active contributors per month in the last 24 months, maximum {0}", Model.Trends.MonthlyContributors.Max(o => o.Count)) }
+    };
+    var summary = new[]
+    {
+        new { Title = Localize("Total revisions"), Value = Model.Trends.TotalEdits },
+        new { Title = Localize("Total pages"), Value = Model.Trends.TotalPages },
+        new { Title = Localize("Registered users"), Value = Model.Trends.RegisteredUsers },
+        new { Title = Localize("Active contributors (30 days)"), Value = Model.Trends.ActiveContributors }
+    };
 }
 
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
@@ -26,7 +46,7 @@
 
 @if (Model.Entries.Count > 0)
 {
-    <div class="card shadow-sm">
+    <div class="card shadow-sm mb-4">
         @if (Model.PaginationPageCount > 1)
         {
             <div class="card-body pb-0">
@@ -98,10 +118,73 @@
 }
 else
 {
-    <div class="card shadow-sm">
+    <div class="card shadow-sm mb-4">
         <div class="card-body text-muted">
             <i class="bi bi-bar-chart me-2"></i>
             @Localize("There are no contributions yet.")
         </div>
     </div>
 }
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">
+        <span class="fw-semibold">
+            <i class="bi bi-graph-up me-2"></i>@Localize("Wiki Trends")
+        </span>
+    </div>
+    <div class="card-body">
+        <table class="table table-sm align-middle mb-0">
+            <tbody>
+                @foreach (var item in summary)
+                {
+                    <tr>
+                        <th scope="row" style="width: 180px;">@item.Title</th>
+                        <td>@item.Value.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="row g-4 mt-1">
+            @foreach (var chart in monthlyCharts)
+            {
+                <div class="col-12 col-md-6 col-xl-3">
+                    <div class="fw-semibold small mb-1">@chart.Title</div>
+                    @SvgChartHelper.BarChart(chart.Series, o => o.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture), o => o.Count,
+                        chart.AriaLabel)
+                </div>
+            }
+        </div>
+
+        <div class="row g-4 mt-1">
+            <div class="col-12 col-lg-6">
+                <div class="fw-semibold small mb-1">@Localize("Wiki activity in the last 12 months")</div>
+                @SvgChartHelper.Heatmap(Model.HeatmapValues, Model.Trends.DailyEdits[0].Date,
+                    Localize("Edits per day in the last 12 months, total {0}", Model.HeatmapTotal))
+            </div>
+            @if (Model.Trends.TopNamespaces.Count > 0)
+            {
+                <div class="col-12 col-lg-6">
+                    <div class="fw-semibold small mb-1">@Localize("Most edited namespaces in the last 12 months")</div>
+                    @foreach (var item in Model.Trends.TopNamespaces)
+                    {
+                        <div class="small">
+                            @if (string.IsNullOrEmpty(item.Namespace))
+                            {
+                                <span class="text-muted">@Localize("(none)")</span>
+                            }
+                            else
+                            {
+                                @item.Namespace
+                            }
+                            <span class="text-muted">(@item.Edits)</span>
+                            <div class="progress mb-1" style="height: 6px;" aria-hidden="true">
+                                <div class="progress-bar" style="width: @(item.Edits * 100 / Model.MaxNamespaceEdits)%;"></div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
