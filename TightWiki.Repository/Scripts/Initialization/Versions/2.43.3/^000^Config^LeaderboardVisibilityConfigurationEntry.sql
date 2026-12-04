@@ -4,7 +4,7 @@ SELECT
 	'Leaderboard Visibility',
 	'Administrator',
 	(SELECT Id FROM DataType WHERE Name = 'String'),
-	'Who can see the contribution leaderboard. From least to most restrictive: Everyone (including anonymous visitors), Authenticated (any signed-in user), Member, Contributor, Moderator, Administrator. A user can see it when they belong to the selected built-in role or a higher one; custom roles are not part of the hierarchy. Administrators always can. Default: Administrator.',
+	'Who can see the contribution leaderboard: members of the selected built-in role or a higher one (Everyone < Authenticated < Member < Contributor < Moderator < Administrator). Administrators can always see it. Default: Administrator.',
 	0,
 	1
 WHERE NOT EXISTS(

@@ -19,6 +19,7 @@ using TightWiki.Repository.Models;
 using TightWiki.ViewModels.Profile;
 using TightWiki.ViewModels.Utility;
 using static TightWiki.Library.ImagesUtility;
+using static TightWiki.Plugin.TwConstants;
 
 namespace TightWiki.Controllers
 {
@@ -257,6 +258,7 @@ namespace TightWiki.Controllers
                     model.LastEditAge = Utility.GetRelativeAge(contributions.LastEditDate.Value, now, Localizer);
                 }
                 model.NamespaceContributions = await contributionRepository.GetContributionsByNamespaceByUserId(accountProfile.UserId);
+                model.CanViewLeaderboard = await CanViewLeaderboard();
 
                 model.RecentlyModified = (await pageRepository.GetTopRecentlyModifiedPagesInfoByUserId(accountProfile.UserId, WikiConfiguration.DefaultProfileRecentlyModifiedCount))
                     .OrderByDescending(o => o.ModifiedDate).ThenBy(o => o.Name).ToList();
@@ -275,6 +277,78 @@ namespace TightWiki.Controllers
                 Logger.LogError(ex, "Error retrieving public profile for user {UserAccountName}", userAccountName);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Gets the contribution leaderboard. Who may see it is set by the "Leaderboard Visibility" configuration entry.
+        /// </summary>
+        [AllowAnonymous]
+        [HttpGet("Leaderboard")]
+        public async Task<ActionResult> Leaderboard()
+        {
+            try
+            {
+                if (!await CanViewLeaderboard())
+                {
+                    //For an anonymous visitor the notification also offers to log in and return here.
+                    return NotifyOfError(Localize("You are not authorized"), "/");
+                }
+                SessionState.Page.Name = Localize("Leaderboard");
+
+                var pageNumber = Math.Max(GetQueryValue("page", 1), 1);
+                var orderBy = GetQueryValue<string>("OrderBy");
+                var orderByDirection = GetQueryValue<string>("OrderByDirection");
+
+                var model = new LeaderboardViewModel()
+                {
+                    Entries = await contributionRepository.GetContributionLeaderboardPaged(pageNumber, orderBy, orderByDirection),
+                    LinkToProfiles = WikiConfiguration.EnablePublicProfiles
+                };
+
+                var firstEntry = model.Entries.FirstOrDefault();
+                if (firstEntry != null)
+                {
+                    model.PaginationPageCount = firstEntry.PaginationPageCount;
+                    model.FirstRank = ((pageNumber - 1) * firstEntry.PaginationPageSize) + 1;
+                }
+
+                return View(model);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Error retrieving the contribution leaderboard.");
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Returns true if the current visitor may see the leaderboard, according to the "Leaderboard Visibility" configuration entry.
+        /// </summary>
+        [NonAction]
+        private async Task<bool> CanViewLeaderboard()
+        {
+            var configuredValue = await configurationRepository.Get<string>(TwConfigGroup.Functionality, "Leaderboard Visibility", nameof(TwRoles.Administrator));
+
+            //The roles only matter when the configured level is one of the built-in roles below Administrator.
+            var requiredLevel = LeaderboardVisibility.Normalize(configuredValue);
+            bool needsRoles = requiredLevel == nameof(TwRoles.Member) || requiredLevel == nameof(TwRoles.Contributor) || requiredLevel == nameof(TwRoles.Moderator);
+
+            var builtInRoleNames = new List<string>();
+            if (needsRoles && SessionState.IsAuthenticated && !SessionState.IsAdministrator)
+            {
+                var userId = SessionState.Profile.EnsureNotNull().UserId;
+                string[] roleNames = [nameof(TwRoles.Member), nameof(TwRoles.Contributor), nameof(TwRoles.Moderator)];
+                foreach (var roleName in roleNames)
+                {
+                    var role = await usersRepository.GetRoleByName(roleName);
+                    if (await usersRepository.IsAccountAMemberOfRole(userId, role.Id))
+                    {
+                        builtInRoleNames.Add(roleName);
+                    }
+                }
+            }
+
+            return LeaderboardVisibility.IsVisibleTo(configuredValue, SessionState.IsAuthenticated, SessionState.IsAdministrator, builtInRoleNames);
         }
 
         /// <summary>

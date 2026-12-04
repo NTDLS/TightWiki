@@ -73,7 +73,7 @@ namespace TightWiki.Repository.Helpers
             PageRepository = new PageRepository(configuration, ConfigurationRepository, StatisticsRepository, AttachmentStorage, LoggingRepository);
             UsersRepository = new UsersRepository(configuration, ConfigurationRepository);
             ApiTokenRepository = new ApiTokenRepository(UsersRepository);
-            ContributionRepository = new ContributionRepository(PageRepository);
+            ContributionRepository = new ContributionRepository(PageRepository, ConfigurationRepository);
 
             Databases =
                 [

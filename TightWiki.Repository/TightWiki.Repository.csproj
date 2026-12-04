@@ -232,6 +232,7 @@
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.43.3\^000^Config^LeaderboardVisibilityConfigurationEntry.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionSummaryByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionsByNamespaceByUserId.sql" />
+		<EmbeddedResource Include="Scripts\GetContributionLeaderboardPaged.sql" />
 		<EmbeddedResource Include="Scripts\InsertApiToken.sql" />
 		<EmbeddedResource Include="Scripts\GetApiTokensByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetUserIdByApiTokenHash.sql" />

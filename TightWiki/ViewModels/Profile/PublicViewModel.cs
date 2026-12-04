@@ -40,6 +40,7 @@ namespace TightWiki.ViewModels.Profile
         public DateTime? LastEditDate { get; set; }
         public string LastEditAge { get; set; } = string.Empty;
         public List<TwNamespaceContribution> NamespaceContributions { get; set; } = new();
+        public bool CanViewLeaderboard { get; set; }
 
         public List<TwPageRevision> RecentlyModified { get; set; } = new();
     }

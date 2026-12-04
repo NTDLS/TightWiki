@@ -1,6 +1,8 @@
 using NTDLS.SqliteDapperWrapper;
 using TightWiki.Plugin.Interfaces.Repository;
+using TightWiki.Repository.Helpers;
 using TightWiki.Repository.Models;
+using static TightWiki.Plugin.TwConstants;
 
 namespace TightWiki.Repository
 {
@@ -15,10 +17,12 @@ namespace TightWiki.Repository
     public class ContributionRepository
     {
         private readonly SqliteManagedFactory _pagesFactory;
+        private readonly ITwConfigurationRepository _configurationRepository;
 
-        public ContributionRepository(ITwPageRepository pageRepository)
+        public ContributionRepository(ITwPageRepository pageRepository, ITwConfigurationRepository configurationRepository)
         {
             _pagesFactory = pageRepository.PagesFactory;
+            _configurationRepository = configurationRepository;
         }
 
         /// <summary>
@@ -39,5 +43,29 @@ namespace TightWiki.Repository
         /// </summary>
         public async Task<List<TwNamespaceContribution>> GetContributionsByNamespaceByUserId(Guid userId)
             => await _pagesFactory.QueryAsync<TwNamespaceContribution>("GetContributionsByNamespaceByUserId.sql", new { UserId = userId });
+
+        /// <summary>
+        /// Returns one page of the contribution leaderboard. Only users with a profile and at least one contribution are listed.
+        /// The default order is the most revisions first.
+        /// </summary>
+        public async Task<List<TwContributionLeaderboardEntry>> GetContributionLeaderboardPaged(int pageNumber, string? orderBy = null, string? orderByDirection = null, int? pageSize = null)
+        {
+            pageSize ??= await _configurationRepository.Get<int>(TwConfigGroup.Customization, "Pagination Size");
+
+            //The "recent" window is fixed at 30 days.
+            var param = new
+            {
+                PageNumber = pageNumber,
+                PageSize = pageSize,
+                RecentSince = DateTime.UtcNow.AddDays(-30)
+            };
+
+            return await _pagesFactory.EphemeralAsync(async o =>
+            {
+                using var users_db = o.Attach("users.db", "users_db");
+                var query = RepositoryHelpers.TransposeOrderby("GetContributionLeaderboardPaged.sql", orderBy, orderByDirection);
+                return await o.QueryAsync<TwContributionLeaderboardEntry>(query, param);
+            });
+        }
     }
 }

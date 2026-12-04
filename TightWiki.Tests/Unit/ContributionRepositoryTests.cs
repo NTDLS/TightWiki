@@ -1,6 +1,7 @@
 using TightWiki.Library.Dummy;
 using TightWiki.Plugin;
 using TightWiki.Plugin.Models;
+using TightWiki.Repository.Models;
 
 namespace TightWiki.Tests.Unit
 {
@@ -131,6 +132,106 @@ namespace TightWiki.Tests.Unit
             Assert.Equal(namespaceName, edited.Namespace);
             Assert.Equal(0, edited.PagesCreated);
             Assert.Equal(1, edited.PagesContributedTo);
+        }
+
+        private async Task<List<TwContributionLeaderboardEntry>> GetWholeLeaderboard(string? orderBy = null, string? orderByDirection = null)
+        {
+            return await fixture.Artifacts.DatabaseManager.ContributionRepository.GetContributionLeaderboardPaged(1, orderBy, orderByDirection, 100000);
+        }
+
+        [Fact]
+        public async Task LeaderboardCountsContributionsAndSkipsUsersWithoutAny()
+        {
+            var author = await CreateUser();
+            var editor = await CreateUser();
+            var idleUser = await CreateUser();
+
+            var page = await SavePage(author, $"Board {Guid.NewGuid():N}");
+            var oldPage = await SavePage(author, $"Board {Guid.NewGuid():N}");
+            await fixture.Artifacts.DatabaseManager.PageRepository.PagesFactory.ExecuteAsync(
+                "UPDATE PageRevision SET ModifiedDate = @ModifiedDate WHERE PageId = @PageId",
+                new { ModifiedDate = DateTime.UtcNow.AddDays(-60), PageId = oldPage.Id });
+            await SavePage(editor, page.Navigation, page.Id, " (edited by editor)");
+            var deletedPage = await SavePage(author, $"Board deleted {Guid.NewGuid():N}");
+            await fixture.Artifacts.DatabaseManager.PageRepository.MovePageToDeletedById(deletedPage.Id, author);
+
+            var entries = await GetWholeLeaderboard();
+
+            var authorEntry = entries.Single(o => o.UserId == author);
+            Assert.Equal(2, authorEntry.TotalRevisions);
+            Assert.Equal(2, authorEntry.PagesCreated);
+            Assert.Equal(1, authorEntry.RecentEdits);
+
+            var editorEntry = entries.Single(o => o.UserId == editor);
+            Assert.Equal(1, editorEntry.TotalRevisions);
+            Assert.Equal(0, editorEntry.PagesCreated);
+            Assert.Equal(1, editorEntry.RecentEdits);
+
+            Assert.DoesNotContain(entries, o => o.UserId == idleUser);
+        }
+
+        [Fact]
+        public async Task LeaderboardCanBeOrderedByEachColumnInBothDirections()
+        {
+            var manyRevisions = await CreateUser();
+            var fewRevisions = await CreateUser();
+
+            var page = await SavePage(manyRevisions, $"Board {Guid.NewGuid():N}");
+            await SavePage(manyRevisions, page.Navigation, page.Id, " (edited)");
+            await SavePage(manyRevisions, page.Navigation, page.Id, " (edited again)");
+            await SavePage(fewRevisions, $"Board {Guid.NewGuid():N}");
+
+            foreach (var column in new[] { "TotalRevisions", "PagesCreated", "RecentEdits" })
+            {
+                foreach (var direction in new[] { "asc", "desc" })
+                {
+                    var entries = await GetWholeLeaderboard(column, direction);
+                    var values = new List<int>();
+                    foreach (var entry in entries)
+                    {
+                        if (column == "TotalRevisions")
+                        {
+                            values.Add(entry.TotalRevisions);
+                        }
+                        else if (column == "PagesCreated")
+                        {
+                            values.Add(entry.PagesCreated);
+                        }
+                        else
+                        {
+                            values.Add(entry.RecentEdits);
+                        }
+                    }
+
+                    var expected = direction == "asc" ? values.OrderBy(o => o).ToList() : values.OrderByDescending(o => o).ToList();
+                    Assert.Equal(expected, values);
+                }
+            }
+
+            var byRevisions = await GetWholeLeaderboard("TotalRevisions", "desc");
+            Assert.True(byRevisions.FindIndex(o => o.UserId == manyRevisions) < byRevisions.FindIndex(o => o.UserId == fewRevisions));
+        }
+
+        [Fact]
+        public async Task LeaderboardIsPaged()
+        {
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            for (int i = 0; i < 3; i++)
+            {
+                var userId = await CreateUser();
+                await SavePage(userId, $"Board {Guid.NewGuid():N}");
+            }
+
+            var all = await GetWholeLeaderboard();
+            Assert.True(all.Count >= 3);
+            var pageSize = 2;
+            var expectedPageCount = (all.Count + pageSize - 1) / pageSize;
+
+            var secondPage = await repository.GetContributionLeaderboardPaged(2, null, null, pageSize);
+
+            Assert.Equal(all.Skip(pageSize).Take(pageSize).Select(o => o.UserId), secondPage.Select(o => o.UserId));
+            Assert.All(secondPage, o => Assert.Equal(expectedPageCount, o.PaginationPageCount));
+            Assert.All(secondPage, o => Assert.Equal(pageSize, o.PaginationPageSize));
         }
     }
 }
