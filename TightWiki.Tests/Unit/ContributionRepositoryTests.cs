@@ -86,5 +86,51 @@ namespace TightWiki.Tests.Unit
             Assert.Equal(1, summary.TotalRevisions);
             Assert.Equal(1, summary.PagesCreated);
         }
+
+        [Fact]
+        public async Task UserWithoutContributionsHasNoNamespaces()
+        {
+            var userId = await CreateUser();
+
+            var namespaces = await fixture.Artifacts.DatabaseManager.ContributionRepository.GetContributionsByNamespaceByUserId(userId);
+
+            Assert.Empty(namespaces);
+        }
+
+        [Fact]
+        public async Task ContributionsAreGroupedByNamespace()
+        {
+            var author = await CreateUser();
+            var editor = await CreateUser();
+            var namespaceName = $"Ns{Guid.NewGuid():N}";
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+
+            var namespacedPage = await SavePage(author, $"{namespaceName}::One");
+            await SavePage(author, $"{namespaceName}::One", namespacedPage.Id, " (edited)");
+            await SavePage(author, $"Plain {Guid.NewGuid():N}");
+            var deletedPage = await SavePage(author, $"{namespaceName}::Gone");
+            await fixture.Artifacts.DatabaseManager.PageRepository.MovePageToDeletedById(deletedPage.Id, author);
+            await SavePage(editor, $"{namespaceName}::One", namespacedPage.Id, " (edited by editor)");
+
+            var authorSummary = await repository.GetContributionSummaryByUserId(author);
+            var authorNamespaces = await repository.GetContributionsByNamespaceByUserId(author);
+            var editorNamespaces = await repository.GetContributionsByNamespaceByUserId(editor);
+
+            Assert.NotNull(authorSummary);
+            Assert.Equal(authorSummary.PagesCreated, authorNamespaces.Sum(o => o.PagesCreated));
+
+            Assert.Equal(2, authorNamespaces.Count);
+            var withNamespace = authorNamespaces.Single(o => o.Namespace == namespaceName);
+            Assert.Equal(1, withNamespace.PagesCreated);
+            Assert.Equal(1, withNamespace.PagesContributedTo);
+            var withoutNamespace = authorNamespaces.Single(o => o.Namespace == string.Empty);
+            Assert.Equal(1, withoutNamespace.PagesCreated);
+            Assert.Equal(1, withoutNamespace.PagesContributedTo);
+
+            var edited = Assert.Single(editorNamespaces);
+            Assert.Equal(namespaceName, edited.Namespace);
+            Assert.Equal(0, edited.PagesCreated);
+            Assert.Equal(1, edited.PagesContributedTo);
+        }
     }
 }

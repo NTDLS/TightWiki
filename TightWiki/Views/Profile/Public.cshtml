@@ -119,6 +119,47 @@
             </div>
         </div>
     </div>
+
+    @if (Model.NamespaceContributions.Count > 0)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <span class="fw-semibold">
+                    <i class="bi bi-folder me-2"></i>@Localize("Contributions by Namespace")
+                </span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">@Localize("Namespace")</th>
+                            <th scope="col">@Localize("Pages created")</th>
+                            <th scope="col">@Localize("Pages contributed to")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.NamespaceContributions)
+                        {
+                            <tr>
+                                <td>
+                                    @if (string.IsNullOrEmpty(item.Namespace))
+                                    {
+                                        <span class="text-muted">@Localize("(none)")</span>
+                                    }
+                                    else
+                                    {
+                                        @item.Namespace
+                                    }
+                                </td>
+                                <td>@item.PagesCreated</td>
+                                <td>@item.PagesContributedTo</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
 }
 
 @if (Model.RecentlyModified.Count > 0)

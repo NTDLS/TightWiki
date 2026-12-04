@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using System.ComponentModel.DataAnnotations;
 using TightWiki.Plugin.Models;
+using TightWiki.Repository.Models;
 
 namespace TightWiki.ViewModels.Profile
 {
@@ -38,6 +39,7 @@ namespace TightWiki.ViewModels.Profile
         public int PagesCreated { get; set; }
         public DateTime? LastEditDate { get; set; }
         public string LastEditAge { get; set; } = string.Empty;
+        public List<TwNamespaceContribution> NamespaceContributions { get; set; } = new();
 
         public List<TwPageRevision> RecentlyModified { get; set; } = new();
     }

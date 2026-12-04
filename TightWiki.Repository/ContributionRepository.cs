@@ -32,5 +32,12 @@ namespace TightWiki.Repository
                 return await o.QuerySingleOrDefaultAsync<TwContributionSummary>("GetContributionSummaryByUserId.sql", new { UserId = userId });
             });
         }
+
+        /// <summary>
+        /// Returns the contributions of a user grouped by namespace, most contributed to first.
+        /// Pages without a namespace are returned with an empty namespace.
+        /// </summary>
+        public async Task<List<TwNamespaceContribution>> GetContributionsByNamespaceByUserId(Guid userId)
+            => await _pagesFactory.QueryAsync<TwNamespaceContribution>("GetContributionsByNamespaceByUserId.sql", new { UserId = userId });
     }
 }

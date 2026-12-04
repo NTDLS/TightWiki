@@ -256,6 +256,7 @@ namespace TightWiki.Controllers
                     model.LastEditDate = SessionState.LocalizeDateTime(contributions.LastEditDate.Value);
                     model.LastEditAge = Utility.GetRelativeAge(contributions.LastEditDate.Value, now, Localizer);
                 }
+                model.NamespaceContributions = await contributionRepository.GetContributionsByNamespaceByUserId(accountProfile.UserId);
 
                 model.RecentlyModified = (await pageRepository.GetTopRecentlyModifiedPagesInfoByUserId(accountProfile.UserId, WikiConfiguration.DefaultProfileRecentlyModifiedCount))
                     .OrderByDescending(o => o.ModifiedDate).ThenBy(o => o.Name).ToList();
