@@ -67,8 +67,12 @@ namespace TightWiki.Controllers
             Response.Headers["X-Content-Type-Options"] = "nosniff";
 
             //An uploaded HTML or SVG file opened directly would otherwise run its scripts as the wiki. The sandbox does not
-            //  affect files shown in a page (img, video, audio), but it does stop the browser's PDF viewer, so PDFs are left out.
-            if (!contentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase))
+            //  affect files shown in a page (img, video, audio), but it does stop the browser's PDF viewer and keeps the
+            //  built-in player from loading a video or audio file opened on its own in a tab, so those are left out. They
+            //  cannot run script, and nosniff stops the browser from treating them as anything else.
+            if (!contentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase)
+                && !contentType.StartsWith("video/", StringComparison.OrdinalIgnoreCase)
+                && !contentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase))
             {
                 Response.Headers["Content-Security-Policy"] = "sandbox";
             }

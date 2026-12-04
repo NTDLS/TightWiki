@@ -981,7 +981,7 @@
     const _removeEditorUrl = '@Url.Action("RemovePageEditor", "Page", new { pageId = Model.Id })';
     const _getEditorsUrl  = '@Url.Action("GetPageEditors", "Page", new { pageId = Model.Id })';
     const _getRevisionUrl = '@Url.Action("GetPageRevision", "Page", new { pageId = Model.Id })';
-    const _currentAccountName = '@sessionState.Profile?.AccountName';
+    const _currentAccountName = @Json.Serialize(sessionState.Profile?.AccountName ?? string.Empty);
     let _baseRevision = @Model.Revision;
     let _revisionConflict = false;
 
@@ -1063,7 +1063,7 @@
                 body: JSON.stringify({
                     body: body,
                     name: pageName,
-                    pageNavigation: editMode == true ? '@sessionState.PageNavigation' : ''
+                    pageNavigation: editMode == true ? @Json.Serialize(sessionState.PageNavigation) : ''
                 })
             });
 
