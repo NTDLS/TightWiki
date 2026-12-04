@@ -20,7 +20,7 @@ namespace TightWiki.Library
         private const int CellStep = 12;
 
         //The opacity for the heatmap levels 0 to 4. Level 0 (no edits) is drawn in the background color, the others in the primary color.
-        private static readonly string[] LevelOpacity = ["1", "0.3", "0.5", "0.75", "1"];
+        private static readonly string[] LevelOpacity = ["1", "0.4", "0.6", "0.8", "1"];
 
         /// <summary>
         /// A column chart with one column per item. The label is the text of its tooltip, for example "Jan 2026",

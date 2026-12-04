@@ -15,6 +15,7 @@ using TightWiki.Plugin.Interfaces.Repository;
 using TightWiki.Plugin.Library;
 using TightWiki.Plugin.Models;
 using TightWiki.Repository;
+using TightWiki.Repository.Helpers;
 using TightWiki.Repository.Models;
 using TightWiki.ViewModels.Profile;
 using TightWiki.ViewModels.Utility;
@@ -257,7 +258,42 @@ namespace TightWiki.Controllers
                     model.LastEditDate = SessionState.LocalizeDateTime(contributions.LastEditDate.Value);
                     model.LastEditAge = Utility.GetRelativeAge(contributions.LastEditDate.Value, now, Localizer);
                 }
+
+                var editDays = await contributionRepository.GetEditsPerDayByUserId(accountProfile.UserId);
+                var dayList = new List<DateTime>();
+                foreach (var day in editDays)
+                {
+                    dayList.Add(day.Date);
+                }
+                var streaks = ContributionCalculator.GetStreaks(dayList, now.Date);
+                model.ActiveDays = editDays.Count;
+                model.LongestStreak = streaks.Longest;
+                model.CurrentStreak = streaks.Current;
+                if (editDays.Count > 0)
+                {
+                    model.FirstEditDate = editDays[0].Date;
+                    model.FirstEditAge = Utility.GetRelativeAge(editDays[0].Date, now, Localizer);
+                }
+
+                model.HeatmapFirstDay = now.Date.AddYears(-1).AddDays(1);
+                foreach (var day in ContributionCalculator.FillMissingDays(editDays, model.HeatmapFirstDay, now.Date))
+                {
+                    model.HeatmapValues.Add(day.Count);
+                    model.HeatmapTotal += day.Count;
+                }
+                model.MonthlyEdits = ContributionCalculator.FillMissingMonths(editDays, now.Date, 24);
+                foreach (var month in model.MonthlyEdits)
+                {
+                    model.MonthlyTotal += month.Count;
+                }
+
+                model.MostEditedPages = await contributionRepository.GetMostEditedPagesByUserId(accountProfile.UserId);
+                model.ViewsOfCreatedPages = await contributionRepository.GetViewsOfCreatedPagesByUserId(accountProfile.UserId);
                 model.NamespaceContributions = await contributionRepository.GetContributionsByNamespaceByUserId(accountProfile.UserId);
+                foreach (var item in model.NamespaceContributions)
+                {
+                    model.NamespaceMaxPagesContributedTo = Math.Max(model.NamespaceMaxPagesContributedTo, item.PagesContributedTo);
+                }
                 model.CanViewLeaderboard = await CanViewLeaderboard();
 
                 model.RecentlyModified = (await pageRepository.GetTopRecentlyModifiedPagesInfoByUserId(accountProfile.UserId, WikiConfiguration.DefaultProfileRecentlyModifiedCount))

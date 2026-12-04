@@ -1,4 +1,6 @@
-﻿@using TightWiki
+﻿@using System.Globalization
+@using TightWiki
+@using TightWiki.Library
 @using TightWiki.Plugin
 @using TightWiki.Plugin.Interfaces
 @using TightWiki.Plugin.Library
@@ -114,9 +116,67 @@
                                 }
                             </td>
                         </tr>
+                        <tr>
+                            <th scope="row">@Localize("First edit")</th>
+                            <td>
+                                @if (Model.FirstEditDate != null)
+                                {
+                                    @Model.FirstEditDate.Value.ToShortDateString()
+                                    <span class="text-muted">(@Model.FirstEditAge)</span>
+                                }
+                                else
+                                {
+                                    @Localize("never")
+                                }
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Active days")</th>
+                            <td>@Model.ActiveDays</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Longest streak")</th>
+                            <td>@Model.LongestStreak</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Current streak")</th>
+                            <td>@Model.CurrentStreak</td>
+                        </tr>
+                        @if (Model.ViewsOfCreatedPages != null)
+                        {
+                            <tr>
+                                <th scope="row">@Localize("Views of created pages")</th>
+                                <td>@Model.ViewsOfCreatedPages</td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
+            @if (Model.ActiveDays > 0)
+            {
+                <div class="fw-semibold small mt-3 mb-1">@Localize("Most edited pages")</div>
+                <ul class="list-unstyled small mb-0">
+                    @foreach (var item in Model.MostEditedPages)
+                    {
+                        <li>
+                            <a class="text-decoration-none" href="@WikiConfiguration.BasePath/@item.Navigation">@item.Name</a>
+                            <span class="text-muted">(@item.Revisions)</span>
+                        </li>
+                    }
+                </ul>
+
+                <div class="fw-semibold small mt-3 mb-1">@Localize("Activity in the last 12 months")</div>
+                <div style="max-width: 480px;">
+                    @SvgChartHelper.Heatmap(Model.HeatmapValues, Model.HeatmapFirstDay,
+                        Localize("Edits per day in the last 12 months, total {0}", Model.HeatmapTotal))
+                </div>
+
+                <div class="fw-semibold small mt-3 mb-1">@Localize("Edits per month")</div>
+                <div style="max-width: 480px;">
+                    @SvgChartHelper.BarChart(Model.MonthlyEdits, o => o.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture), o => o.Count,
+                        Localize("Edits per month in the last 24 months, total {0}", Model.MonthlyTotal))
+                </div>
+            }
             @if (Model.CanViewLeaderboard)
             {
                 <a class="btn btn-sm btn-outline-secondary mt-3" href="@WikiConfiguration.BasePath/Profile/Leaderboard">
@@ -158,7 +218,12 @@
                                     }
                                 </td>
                                 <td>@item.PagesCreated</td>
-                                <td>@item.PagesContributedTo</td>
+                                <td>
+                                    @item.PagesContributedTo
+                                    <div class="progress mt-1" style="height: 6px;" aria-hidden="true">
+                                        <div class="progress-bar" style="width: @(Model.NamespaceMaxPagesContributedTo > 0 ? item.PagesContributedTo * 100 / Model.NamespaceMaxPagesContributedTo : 0)%;"></div>
+                                    </div>
+                                </td>
                             </tr>
                         }
                     </tbody>

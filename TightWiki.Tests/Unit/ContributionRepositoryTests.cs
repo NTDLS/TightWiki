@@ -123,7 +123,6 @@ namespace TightWiki.Tests.Unit
             Assert.Equal(1, days[0].Count);
             Assert.Equal(DateTime.UtcNow.Date, days[1].Date);
             Assert.Equal(2, days[1].Count);
-
         }
 
         [Fact]

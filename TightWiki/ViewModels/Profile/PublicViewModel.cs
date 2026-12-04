@@ -39,7 +39,20 @@ namespace TightWiki.ViewModels.Profile
         public int PagesCreated { get; set; }
         public DateTime? LastEditDate { get; set; }
         public string LastEditAge { get; set; } = string.Empty;
+        public DateTime? FirstEditDate { get; set; }
+        public string FirstEditAge { get; set; } = string.Empty;
+        public int ActiveDays { get; set; }
+        public int LongestStreak { get; set; }
+        public int CurrentStreak { get; set; }
+        public int? ViewsOfCreatedPages { get; set; }
+        public List<TwMostEditedPage> MostEditedPages { get; set; } = new();
+        public DateTime HeatmapFirstDay { get; set; }
+        public List<int> HeatmapValues { get; set; } = new();
+        public List<TwContributionCount> MonthlyEdits { get; set; } = new();
+        public int HeatmapTotal { get; set; }
+        public int MonthlyTotal { get; set; }
         public List<TwNamespaceContribution> NamespaceContributions { get; set; } = new();
+        public int NamespaceMaxPagesContributedTo { get; set; }
         public bool CanViewLeaderboard { get; set; }
 
         public List<TwPageRevision> RecentlyModified { get; set; } = new();

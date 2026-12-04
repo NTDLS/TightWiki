@@ -3,7 +3,7 @@ using TightWiki.Repository.Models;
 namespace TightWiki.Repository.Helpers
 {
     /// <summary>
-    /// Pure helpers that turn the per-day and per-month edit counts of a user into the displayed series and streaks.
+    /// Pure helpers that turn the per-day edit counts of a user into the displayed series and streaks.
     /// All dates are UTC days.
     /// </summary>
     public static class ContributionCalculator
