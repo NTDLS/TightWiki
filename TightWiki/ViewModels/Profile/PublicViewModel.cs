@@ -32,6 +32,13 @@ namespace TightWiki.ViewModels.Profile
         [Display(Name = "Time Zone")]
         public string TimeZone { get; set; } = string.Empty;
 
+        public DateTime JoinedDate { get; set; }
+        public string JoinedAge { get; set; } = string.Empty;
+        public int TotalRevisions { get; set; }
+        public int PagesCreated { get; set; }
+        public DateTime? LastEditDate { get; set; }
+        public string LastEditAge { get; set; } = string.Empty;
+
         public List<TwPageRevision> RecentlyModified { get; set; } = new();
     }
 }

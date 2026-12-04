@@ -2,6 +2,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using TightWiki.Plugin.Interfaces;
 
 namespace TightWiki.Library
 {
@@ -17,6 +18,46 @@ namespace TightWiki.Library
 
         public static int PadVersionString(string versionString, int padLength = 3)
             => int.Parse("1" + string.Join("", versionString.Split('.').Select(x => x.Trim().PadLeft(padLength, '0'))));
+
+        /// <summary>
+        /// Describes how long ago a date was as calendar years, months and days, e.g. "1 year, 2 months, 3 days ago".
+        /// Zero parts are left out and the same calendar day is "today".
+        /// </summary>
+        public static string GetRelativeAge(DateTime from, DateTime to, ITwSharedLocalizationText localizer)
+        {
+            var fromDate = from.Date;
+            var toDate = to.Date;
+            if (fromDate >= toDate)
+            {
+                return localizer.Get("today");
+            }
+
+            int months = (toDate.Year - fromDate.Year) * 12 + toDate.Month - fromDate.Month;
+            if (fromDate.AddMonths(months) > toDate)
+            {
+                months--;
+            }
+
+            int days = (toDate - fromDate.AddMonths(months)).Days;
+            int years = months / 12;
+            months = months % 12;
+
+            var parts = new List<string>();
+            if (years > 0)
+            {
+                parts.Add(localizer.Format(years == 1 ? "{0} year" : "{0} years", years));
+            }
+            if (months > 0)
+            {
+                parts.Add(localizer.Format(months == 1 ? "{0} month" : "{0} months", months));
+            }
+            if (days > 0)
+            {
+                parts.Add(localizer.Format(days == 1 ? "{0} day" : "{0} days", days));
+            }
+
+            return localizer.Format("{0} ago", string.Join(", ", parts));
+        }
 
         public static string SanitizeAccountName(string fileName, char[]? extraInvalidCharacters = null)
         {

@@ -112,6 +112,7 @@ namespace TightWiki
             builder.Services.AddSingleton<ITwPageRepository>(databaseManager.PageRepository);
             builder.Services.AddSingleton<ITwUsersRepository>(databaseManager.UsersRepository);
             builder.Services.AddSingleton(databaseManager.ApiTokenRepository);
+            builder.Services.AddSingleton(databaseManager.ContributionRepository);
             builder.Services.AddSingleton<ITwDatabaseManager>(databaseManager);
             builder.Services.AddSingleton(new TightWiki.Repository.TwAttachmentUploads(databaseManager.AttachmentStorage));
 

@@ -74,6 +74,51 @@
             </div>
         </div>
     </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <span class="fw-semibold">
+                <i class="bi bi-bar-chart me-2"></i>@Localize("Contributions")
+            </span>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <tbody>
+                        <tr>
+                            <th scope="row" style="width: 180px;">@Localize("Joined")</th>
+                            <td>
+                                @Model.JoinedDate.ToShortDateString()
+                                <span class="text-muted">(@Model.JoinedAge)</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Total revisions")</th>
+                            <td>@Model.TotalRevisions</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Pages created")</th>
+                            <td>@Model.PagesCreated</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Last edit")</th>
+                            <td>
+                                @if (Model.LastEditDate != null)
+                                {
+                                    @Model.LastEditDate.Value.ToShortDateString()
+                                    <span class="text-muted">(@Model.LastEditAge)</span>
+                                }
+                                else
+                                {
+                                    @Localize("never")
+                                }
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 }
 
 @if (Model.RecentlyModified.Count > 0)

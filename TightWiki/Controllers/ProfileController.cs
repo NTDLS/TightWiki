@@ -35,7 +35,8 @@ namespace TightWiki.Controllers
             TwConfiguration wikiConfiguration,
             UserManager<IdentityUser> userManager,
             ITwDatabaseManager databaseManager,
-            ApiTokenRepository apiTokenRepository
+            ApiTokenRepository apiTokenRepository,
+            ContributionRepository contributionRepository
         )
         : TwController<ProfileController>(logger, signInManager, userManager, localizer, wikiConfiguration, databaseManager)
     {
@@ -242,6 +243,19 @@ namespace TightWiki.Controllers
                     Biography = (await tightEngine.TransformLite(Localizer, SessionState, accountProfile.Biography ?? string.Empty)).HtmlResult,
                     Avatar = accountProfile.Avatar
                 };
+
+                var now = DateTime.UtcNow;
+                var contributions = await contributionRepository.GetContributionSummaryByUserId(accountProfile.UserId);
+
+                model.JoinedDate = SessionState.LocalizeDateTime(accountProfile.CreatedDate);
+                model.JoinedAge = Utility.GetRelativeAge(accountProfile.CreatedDate, now, Localizer);
+                model.TotalRevisions = contributions?.TotalRevisions ?? 0;
+                model.PagesCreated = contributions?.PagesCreated ?? 0;
+                if (contributions?.LastEditDate != null)
+                {
+                    model.LastEditDate = SessionState.LocalizeDateTime(contributions.LastEditDate.Value);
+                    model.LastEditAge = Utility.GetRelativeAge(contributions.LastEditDate.Value, now, Localizer);
+                }
 
                 model.RecentlyModified = (await pageRepository.GetTopRecentlyModifiedPagesInfoByUserId(accountProfile.UserId, WikiConfiguration.DefaultProfileRecentlyModifiedCount))
                     .OrderByDescending(o => o.ModifiedDate).ThenBy(o => o.Name).ToList();
