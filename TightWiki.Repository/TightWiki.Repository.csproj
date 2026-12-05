@@ -237,6 +237,13 @@
 		<EmbeddedResource Include="Scripts\GetWikiMonthlyTrends.sql" />
 		<EmbeddedResource Include="Scripts\GetWikiEditsPerDay.sql" />
 		<EmbeddedResource Include="Scripts\GetWikiTopNamespaces.sql" />
+		<EmbeddedResource Include="Scripts\CreateContributionReportData.sql" />
+		<EmbeddedResource Include="Scripts\DropContributionReportData.sql" />
+		<EmbeddedResource Include="Scripts\GetContributionReportSummary.sql" />
+		<EmbeddedResource Include="Scripts\GetContributionReportRoles.sql" />
+		<EmbeddedResource Include="Scripts\GetContributionReportEditsPerDay.sql" />
+		<EmbeddedResource Include="Scripts\GetContributionReportTopNamespaces.sql" />
+		<EmbeddedResource Include="Scripts\GetContributionReportUsersPaged.sql" />
 		<EmbeddedResource Include="Scripts\GetEditsPerDayByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetMostEditedPagesByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetViewsOfCreatedPagesByUserId.sql" />

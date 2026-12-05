@@ -420,5 +420,212 @@ namespace TightWiki.Tests.Unit
             Assert.All(secondPage, o => Assert.Equal(expectedPageCount, o.PaginationPageCount));
             Assert.All(secondPage, o => Assert.Equal(pageSize, o.PaginationPageSize));
         }
+
+        private static TwContributionReportFilter ReportFilter(IEnumerable<Guid>? userIds = null, IEnumerable<int>? roleIds = null, string? ns = null)
+        {
+            return new TwContributionReportFilter()
+            {
+                UserIds = (userIds ?? new List<Guid>()).ToList(),
+                RoleIds = (roleIds ?? new List<int>()).ToList(),
+                From = DateTime.UtcNow.Date.AddDays(-30),
+                To = DateTime.UtcNow.Date,
+                Namespace = ns
+            };
+        }
+
+        private async Task<int> CreateRole(params Guid[] memberIds)
+        {
+            var name = $"Role {Guid.NewGuid():N}";
+            await fixture.Artifacts.DatabaseManager.UsersRepository.InsertRole(name, null);
+            var role = await fixture.Artifacts.DatabaseManager.UsersRepository.GetRoleByName(name);
+            foreach (var memberId in memberIds)
+            {
+                await fixture.Artifacts.DatabaseManager.UsersRepository.AddRoleMember(memberId, role.Id);
+            }
+            return role.Id;
+        }
+
+        private async Task<List<TwContributionReportUser>> GetWholeReportUsers(TwContributionReportFilter filter, string? orderBy = null, string? orderByDirection = null)
+        {
+            return await fixture.Artifacts.DatabaseManager.ContributionRepository.GetContributionReportUsersPaged(filter, 1, orderBy, orderByDirection, 100000);
+        }
+
+        [Fact]
+        public async Task ReportSelectsUsersFromUsersAndRolesOnce()
+        {
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var first = await CreateUser();
+            var second = await CreateUser();
+            var third = await CreateUser();
+            var fourth = await CreateUser();
+            var outsider = await CreateUser();
+            var roleA = await CreateRole(first, second);
+            var roleB = await CreateRole(second, third);
+
+            //Only roles: the user in both roles is counted once.
+            Assert.Equal(3, (await repository.GetContributionReport(ReportFilter(roleIds: new[] { roleA, roleB }))).UserCount);
+            Assert.Equal(2, (await repository.GetContributionReport(ReportFilter(roleIds: new[] { roleA }))).UserCount);
+
+            //Only users.
+            Assert.Equal(2, (await repository.GetContributionReport(ReportFilter(userIds: new[] { first, fourth }))).UserCount);
+
+            //Both: the second user is in two roles and selected by hand.
+            var combined = ReportFilter(new[] { second, fourth }, new[] { roleA, roleB });
+            Assert.Equal(4, (await repository.GetContributionReport(combined)).UserCount);
+            Assert.Equal(new[] { first, second, third, fourth }.OrderBy(o => o), (await GetWholeReportUsers(combined)).Select(o => o.UserId).OrderBy(o => o));
+
+            //Nothing selected: everyone with a profile.
+            var all = await GetWholeReportUsers(ReportFilter());
+            Assert.Contains(all, o => o.UserId == outsider);
+            Assert.Equal(all.Count, (await repository.GetContributionReport(ReportFilter())).UserCount);
+        }
+
+        [Fact]
+        public async Task ReportPartsAgreeAndFilterByPeriodAndNamespace()
+        {
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var pagesFactory = fixture.Artifacts.DatabaseManager.PageRepository.PagesFactory;
+            var namespaceName = $"Ns{Guid.NewGuid():N}";
+            var active = await CreateUser();
+            var other = await CreateUser();
+            var idle = await CreateUser();
+
+            var page = await SavePage(active, $"{namespaceName}::One");
+            await SavePage(active, page.Name, page.Id, " (edited)");
+            await SavePage(other, page.Name, page.Id, " (edited by other)");
+            var plain = await SavePage(active, $"Plain {Guid.NewGuid():N}");
+            var oldPage = await SavePage(other, $"{namespaceName}::Old");
+            await pagesFactory.ExecuteAsync(
+                "UPDATE PageRevision SET ModifiedDate = @OldDate WHERE PageId = @PageId; UPDATE Page SET CreatedDate = @OldDate WHERE Id = @PageId",
+                new { OldDate = DateTime.UtcNow.Date.AddDays(-100), PageId = oldPage.Id });
+            var deletedPage = await SavePage(active, $"{namespaceName}::Gone");
+            await fixture.Artifacts.DatabaseManager.PageRepository.MovePageToDeletedById(deletedPage.Id, active);
+            await SavePage(Guid.NewGuid(), $"{namespaceName}::Orphan");
+
+            var selected = new[] { active, other, idle };
+
+            //The whole period and all namespaces: the old page is out of the period, the deleted page and the orphan are not counted.
+            var report = await repository.GetContributionReport(ReportFilter(selected));
+            var users = await GetWholeReportUsers(ReportFilter(selected));
+            Assert.Equal(3, report.UserCount);
+            Assert.Equal(2, report.ActiveUsers);
+            Assert.Equal(4, report.Edits);
+            Assert.Equal(2, report.PagesCreated);
+            Assert.Equal(2, report.PagesContributedTo);
+            Assert.Equal(1, report.ActiveDays);
+            Assert.Equal(report.Edits, users.Sum(o => o.Edits));
+            Assert.Equal(report.PagesCreated, users.Sum(o => o.PagesCreated));
+            Assert.Equal(report.Edits, report.DailyEdits.Sum(o => o.Count));
+            Assert.Equal(31, report.DailyEdits.Count);
+
+            //Inactive users are listed with zeros.
+            var idleRow = users.Single(o => o.UserId == idle);
+            Assert.Equal(0, idleRow.Edits);
+            Assert.Equal(0, idleRow.PagesCreated);
+            Assert.Equal(0, idleRow.ActiveDays);
+            Assert.Null(idleRow.LastEditDate);
+            var activeRow = users.Single(o => o.UserId == active);
+            Assert.Equal(3, activeRow.Edits);
+            Assert.Equal(2, activeRow.PagesCreated);
+            Assert.Equal(1, activeRow.ActiveDays);
+            Assert.NotNull(activeRow.LastEditDate);
+
+            //A namespace limits every part.
+            var nsFilter = ReportFilter(selected, ns: namespaceName);
+            var nsReport = await repository.GetContributionReport(nsFilter);
+            var nsUsers = await GetWholeReportUsers(nsFilter);
+            Assert.Equal(3, nsReport.Edits);
+            Assert.Equal(1, nsReport.PagesCreated);
+            Assert.Equal(nsReport.Edits, nsUsers.Sum(o => o.Edits));
+            Assert.Equal(nsReport.Edits, nsReport.DailyEdits.Sum(o => o.Count));
+            var topNamespace = Assert.Single(nsReport.TopNamespaces);
+            Assert.Equal(namespaceName, topNamespace.Namespace);
+            Assert.Equal(3, topNamespace.Edits);
+
+            //Everyone selected: the edit of the user without a profile is still not counted.
+            Assert.Equal(3, (await repository.GetContributionReport(ReportFilter(ns: namespaceName))).Edits);
+
+            //Pages without a namespace.
+            Assert.Equal(1, (await repository.GetContributionReport(ReportFilter(selected, ns: string.Empty))).Edits);
+
+            //A period containing only the old page.
+            var oldFilter = ReportFilter(selected);
+            oldFilter.From = DateTime.UtcNow.Date.AddDays(-101);
+            oldFilter.To = DateTime.UtcNow.Date.AddDays(-100);
+            var oldReport = await repository.GetContributionReport(oldFilter);
+            Assert.Equal(1, oldReport.Edits);
+            Assert.Equal(1, oldReport.PagesCreated);
+            Assert.Equal(2, oldReport.DailyEdits.Count);
+            Assert.Equal(1, oldReport.DailyEdits.Sum(o => o.Count));
+        }
+
+        [Fact]
+        public async Task ReportComparesRolesAndCountsSharedMembersInEach()
+        {
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var first = await CreateUser();
+            var shared = await CreateUser();
+            var third = await CreateUser();
+            var roleA = await CreateRole(first, shared);
+            var roleB = await CreateRole(shared, third);
+
+            await SavePage(first, $"Role {Guid.NewGuid():N}");
+            var page = await SavePage(shared, $"Role {Guid.NewGuid():N}");
+            await SavePage(shared, page.Name, page.Id, " (edited)");
+
+            var report = await repository.GetContributionReport(ReportFilter(roleIds: new[] { roleA, roleB }));
+
+            Assert.Equal(3, report.UserCount);
+            Assert.Equal(2, report.ActiveUsers);
+            Assert.Equal(3, report.Edits);
+            Assert.Equal(2, report.Roles.Count);
+
+            var rowA = report.Roles.Single(o => o.RoleId == roleA);
+            Assert.Equal(2, rowA.Members);
+            Assert.Equal(2, rowA.ActiveMembers);
+            Assert.Equal(3, rowA.Edits);
+            Assert.Equal(2, rowA.PagesCreated);
+            Assert.Equal(1.5, rowA.EditsPerActiveMember);
+
+            var rowB = report.Roles.Single(o => o.RoleId == roleB);
+            Assert.Equal(2, rowB.Members);
+            Assert.Equal(1, rowB.ActiveMembers);
+            Assert.Equal(2, rowB.Edits);
+            Assert.Equal(1, rowB.PagesCreated);
+            Assert.Equal(2, rowB.EditsPerActiveMember);
+
+            Assert.Empty((await repository.GetContributionReport(ReportFilter(userIds: new[] { first }))).Roles);
+        }
+
+        [Fact]
+        public async Task ReportUsersAreOrderedAndPaged()
+        {
+            var repository = fixture.Artifacts.DatabaseManager.ContributionRepository;
+            var many = await CreateUser();
+            var few = await CreateUser();
+            var none = await CreateUser();
+            var page = await SavePage(many, $"Report {Guid.NewGuid():N}");
+            await SavePage(many, page.Name, page.Id, " (edited)");
+            await SavePage(few, $"Report {Guid.NewGuid():N}");
+            var filter = ReportFilter(new[] { many, few, none });
+
+            foreach (var column in new[] { "Edits", "PagesCreated", "ActiveDays", "LastEditDate" })
+            {
+                foreach (var direction in new[] { "asc", "desc" })
+                {
+                    Assert.Equal(3, (await GetWholeReportUsers(filter, column, direction)).Count);
+                }
+            }
+
+            var byEdits = await GetWholeReportUsers(filter, "Edits", "desc");
+            Assert.Equal(new[] { many, few, none }, byEdits.Select(o => o.UserId));
+            var ascending = await GetWholeReportUsers(filter, "Edits", "asc");
+            Assert.Equal(new[] { none, few, many }, ascending.Select(o => o.UserId));
+
+            var secondPage = await repository.GetContributionReportUsersPaged(filter, 2, "Edits", "desc", 2);
+            Assert.Equal(none, Assert.Single(secondPage).UserId);
+            Assert.Equal(2, secondPage[0].PaginationPageCount);
+            Assert.Equal(2, secondPage[0].PaginationPageSize);
+        }
     }
 }

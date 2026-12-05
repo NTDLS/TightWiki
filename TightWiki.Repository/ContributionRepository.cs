@@ -131,5 +131,78 @@ namespace TightWiki.Repository
                 return await o.QueryAsync<TwContributionLeaderboardEntry>(query, param);
             });
         }
+
+        /// <summary>
+        /// Returns the summary of the users selected by the filter, the comparison of the selected roles and the charts.
+        /// Only edits of users with a profile in the period and namespace of the filter are counted.
+        /// </summary>
+        public async Task<TwContributionReport> GetContributionReport(TwContributionReportFilter filter, int topNamespaceCount = 10)
+        {
+            return await RunReportQuery(filter, async o =>
+            {
+                var report = await o.QuerySingleAsync<TwContributionReport>("GetContributionReportSummary.sql");
+
+                if (filter.RoleIds.Count > 0)
+                {
+                    report.Roles = await o.QueryAsync<TwRoleContribution>("GetContributionReportRoles.sql");
+                }
+
+                var daily = await o.QueryAsync<TwContributionCount>("GetContributionReportEditsPerDay.sql");
+                report.DailyEdits = ContributionCalculator.FillMissingDays(daily, filter.From.Date, filter.To.Date);
+                report.TopNamespaces = await o.QueryAsync<TwNamespaceEdits>("GetContributionReportTopNamespaces.sql", new { TopCount = topNamespaceCount });
+                return report;
+            });
+        }
+
+        /// <summary>
+        /// Returns one page of the users selected by the filter with their contributions in the period and namespace
+        /// of the filter. Users without a contribution are included with zeros. The default order is the most edits first.
+        /// </summary>
+        public async Task<List<TwContributionReportUser>> GetContributionReportUsersPaged(TwContributionReportFilter filter, int pageNumber, string? orderBy = null, string? orderByDirection = null, int? pageSize = null)
+        {
+            pageSize ??= await _configurationRepository.Get<int>(TwConfigGroup.Customization, "Pagination Size");
+
+            return await RunReportQuery(filter, async o =>
+            {
+                var param = new { PageNumber = pageNumber, PageSize = pageSize };
+                var query = RepositoryHelpers.TransposeOrderby("GetContributionReportUsersPaged.sql", orderBy, orderByDirection);
+                return await o.QueryAsync<TwContributionReportUser>(query, param);
+            });
+        }
+
+        /// <summary>
+        /// Builds the temporary tables with the selected users and their edits and pages once, so that every part of
+        /// the report reads the same data, runs the query on the same connection and drops the tables again.
+        /// </summary>
+        private async Task<T> RunReportQuery<T>(TwContributionReportFilter filter, Func<SqliteManagedInstance, Task<T>> query)
+        {
+            var param = new
+            {
+                AllUsers = filter.UserIds.Count == 0 && filter.RoleIds.Count == 0,
+                From = filter.From.Date,
+                ToExclusive = filter.To.Date.AddDays(1),
+                filter.Namespace
+            };
+
+            //CreateTempTableFrom has no Guid overload, so the ids go in as text. Guid.ToString() is lower case while the
+            //profiles may store upper case, so the query compares them case-insensitively.
+            var userIds = filter.UserIds.Select(o => o.ToString()).ToList();
+
+            return await _pagesFactory.EphemeralAsync(async o =>
+            {
+                using var users_db = o.Attach("users.db", "users_db");
+                using var tempUserIds = o.CreateTempTableFrom("TempReportUserIds", userIds);
+                using var tempRoleIds = o.CreateTempTableFrom("TempReportRoleIds", filter.RoleIds);
+                try
+                {
+                    await o.ExecuteAsync("CreateContributionReportData.sql", param);
+                    return await query(o);
+                }
+                finally
+                {
+                    await o.ExecuteAsync("DropContributionReportData.sql");
+                }
+            });
+        }
     }
 }
