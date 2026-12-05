@@ -13,6 +13,9 @@ using TightWiki.Plugin.Interfaces;
 using TightWiki.Plugin.Interfaces.Repository;
 using TightWiki.Plugin.Library;
 using TightWiki.Plugin.Models;
+using TightWiki.Repository;
+using TightWiki.Repository.Helpers;
+using TightWiki.Repository.Models;
 using TightWiki.ViewModels.Admin;
 using TightWiki.ViewModels.Utility;
 using static TightWiki.Plugin.TwConstants;
@@ -25,6 +28,7 @@ namespace TightWiki.Controllers
     public class AdminController(
             ILogger<ITwEngine> logger,
             ITwConfigurationRepository configurationRepository,
+            ContributionRepository contributionRepository,
             ITwDatabaseManager databaseManager,
             ITwEmojiRepository emojiRepository,
             ITwEngine tightEngine,
@@ -448,6 +452,147 @@ namespace TightWiki.Controllers
                 Logger.LogError(ex, "An error occurred while retrieving page statistics.");
                 throw;
             }
+        }
+
+        #endregion
+
+        #region Contribution Report.
+
+        /// <summary>
+        /// The contributions of the selected users and roles in a period. The filter is in the query string as
+        /// RoleId and UserId (comma separated lists), From, To (yyyy-MM-dd) and Namespace ("(none)" for no namespace).
+        /// </summary>
+        [Authorize]
+        [HttpGet("ContributionReport")]
+        public async Task<ActionResult> ContributionReport()
+        {
+            try
+            {
+                try
+                {
+                    await SessionState.RequireAdminPermission();
+                }
+                catch (Exception ex)
+                {
+                    return NotifyOfError(ex.GetBaseException().Message, "/");
+                }
+                SessionState.Page.Name = Localize("Contribution Report");
+
+                var model = new ContributionReportViewModel();
+                var filter = model.Filter;
+
+                //The lists are comma separated in a single parameter, because the sort and page links rebuild the query string and keep one value per key.
+                foreach (var text in (GetQueryValue<string>("RoleId") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (int.TryParse(text, out var roleId) && !filter.RoleIds.Contains(roleId))
+                    {
+                        filter.RoleIds.Add(roleId);
+                    }
+                }
+                foreach (var text in (GetQueryValue<string>("UserId") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (Guid.TryParse(text, out var userId) && !filter.UserIds.Contains(userId))
+                    {
+                        filter.UserIds.Add(userId);
+                    }
+                }
+
+                filter.To = ParseQueryDate("To", DateTime.UtcNow.Date);
+                filter.From = ParseQueryDate("From", filter.To.AddYears(-1).AddDays(1));
+                if (filter.From > filter.To)
+                {
+                    var swap = filter.From;
+                    filter.From = filter.To;
+                    filter.To = swap;
+                }
+
+                var namespaceName = GetQueryValue<string>("Namespace");
+                if (namespaceName == "(none)")
+                {
+                    filter.Namespace = string.Empty;
+                }
+                else if (!string.IsNullOrEmpty(namespaceName))
+                {
+                    filter.Namespace = namespaceName;
+                }
+
+                foreach (var role in await usersRepository.GetAllRoles())
+                {
+                    if (filter.RoleIds.Contains(role.Id))
+                    {
+                        model.SelectedRoles.Add(role);
+                    }
+                }
+                foreach (var userId in filter.UserIds)
+                {
+                    //The basic profile tells whether the user exists (an unknown id in the URL is skipped) but has no e-mail address,
+                    //and both use the same cache entry, so the full profile is read again.
+                    if (await usersRepository.GetBasicProfileByUserId(userId) != null)
+                    {
+                        model.SelectedUsers.Add(await usersRepository.GetAccountProfileByUserId(userId, true));
+                    }
+                }
+                model.Namespaces = (await pageRepository.GetAllNamespaces()).Order().ToList();
+
+                var pageNumber = Math.Max(GetQueryValue("page", 1), 1);
+                var orderBy = GetQueryValue<string>("OrderBy");
+                var orderByDirection = GetQueryValue<string>("OrderByDirection");
+
+                model.Report = await contributionRepository.GetContributionReport(filter);
+                model.Users = await contributionRepository.GetContributionReportUsersPaged(filter, pageNumber, orderBy, orderByDirection);
+                if (model.Users.Count > 0)
+                {
+                    model.PaginationPageCount = model.Users[0].PaginationPageCount;
+                }
+
+                //Periods of up to 62 days are charted per day, longer ones per month.
+                model.ChartByDay = model.Report.DailyEdits.Count <= 62;
+                if (model.ChartByDay)
+                {
+                    model.ChartEdits = model.Report.DailyEdits;
+                }
+                else
+                {
+                    var months = ((filter.To.Year - filter.From.Year) * 12) + filter.To.Month - filter.From.Month + 1;
+                    model.ChartEdits = ContributionCalculator.FillMissingMonths(model.Report.DailyEdits, filter.To, months);
+                }
+
+                //The heatmap always shows the 12 months ending with the last day of the period, so its cells keep their size.
+                //The days before the period are zero and are drawn faded. A longer period shows only its last 12 months.
+                model.HeatmapFirstDay = filter.To.AddYears(-1).AddDays(1);
+                foreach (var day in ContributionCalculator.FillMissingDays(model.Report.DailyEdits, model.HeatmapFirstDay, filter.To))
+                {
+                    model.HeatmapValues.Add(day.Count);
+                }
+                model.HeatmapFirstSelectedIndex = Math.Max((filter.From - model.HeatmapFirstDay).Days, 0);
+
+                if (model.Report.TopNamespaces.Count > 0)
+                {
+                    //The namespaces are ordered by the edits, so the first one has the most.
+                    model.MaxNamespaceEdits = model.Report.TopNamespaces[0].Edits;
+                }
+
+                return View(model);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "An error occurred while building the contribution report.");
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Reads a yyyy-MM-dd date from the query string, returns the default value when it is missing or invalid.
+        /// </summary>
+        private DateTime ParseQueryDate(string key, DateTime defaultValue)
+        {
+            var text = GetQueryValue<string>(key);
+            if (DateTime.TryParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var date) && date.Year >= 2000 && date.Year <= 2100)
+            {
+                return date;
+            }
+            return defaultValue;
         }
 
         #endregion

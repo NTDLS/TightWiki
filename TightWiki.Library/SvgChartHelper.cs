@@ -11,8 +11,7 @@ namespace TightWiki.Library
     /// </summary>
     public static class SvgChartHelper
     {
-        private const int BarWidth = 8;
-        private const int BarStep = 10;
+        private const int ChartWidth = 240;
         private const int BarAreaHeight = 100;
         private const int LabelHeight = 14;
 
@@ -34,7 +33,10 @@ namespace TightWiki.Library
                 max = Math.Max(max, getValue(item));
             }
 
-            var width = items.Count * BarStep;
+            //The width is fixed, so the chart has the same proportions for any number of columns. The gap between the columns is a fifth of a step.
+            var width = ChartWidth;
+            var step = items.Count == 0 ? width : (double)width / items.Count;
+            var barWidth = step * 0.8;
             var html = new StringBuilder();
             html.Append($"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {BarAreaHeight + LabelHeight}\" width=\"100%\" role=\"img\" aria-label=\"{Encode(ariaLabel)}\">");
 
@@ -42,7 +44,8 @@ namespace TightWiki.Library
             {
                 var label = getLabel(items[i]);
                 var value = getValue(items[i]);
-                var x = i * BarStep;
+                var x = (i * step).ToString("0.##", CultureInfo.InvariantCulture);
+                var w = barWidth.ToString("0.##", CultureInfo.InvariantCulture);
 
                 //Zero values get a one unit high bar so that they are visible and can be hovered.
                 var height = 1;
@@ -54,8 +57,8 @@ namespace TightWiki.Library
                 var fill = value > 0 ? "var(--bs-primary)" : "var(--bs-secondary-bg)";
                 html.Append("<g>");
                 html.Append($"<title>{Encode(label + ": " + value.ToString(CultureInfo.InvariantCulture))}</title>");
-                html.Append($"<rect x=\"{x}\" y=\"0\" width=\"{BarWidth}\" height=\"{BarAreaHeight}\" fill=\"transparent\" />");
-                html.Append($"<rect x=\"{x}\" y=\"{BarAreaHeight - height}\" width=\"{BarWidth}\" height=\"{height}\" style=\"fill:{fill}\" />");
+                html.Append($"<rect x=\"{x}\" y=\"0\" width=\"{w}\" height=\"{BarAreaHeight}\" fill=\"transparent\" />");
+                html.Append($"<rect x=\"{x}\" y=\"{BarAreaHeight - height}\" width=\"{w}\" height=\"{height}\" style=\"fill:{fill}\" />");
                 html.Append("</g>");
             }
 
@@ -75,9 +78,10 @@ namespace TightWiki.Library
         /// <summary>
         /// A calendar heatmap: one column per week (starting on Monday), one row per day of the week.
         /// The values are the counts of consecutive days starting with the first day.
-        /// The intensity of a cell is its level from GetHeatmapLevels.
+        /// The intensity of a cell is its level from GetHeatmapLevels. The cells before the index "firstSelectedIndex" are
+        /// outside of the selected period: they are drawn only as an outline and their tooltip is the date and the "outsideLabel".
         /// </summary>
-        public static HtmlString Heatmap(IList<int> values, DateTime firstDay, string ariaLabel)
+        public static HtmlString Heatmap(IList<int> values, DateTime firstDay, string ariaLabel, int firstSelectedIndex = 0, string outsideLabel = "")
         {
             var levels = GetHeatmapLevels(values);
 
@@ -95,9 +99,18 @@ namespace TightWiki.Library
                 var row = (rowOfFirst + i) % 7;
                 var level = levels[i];
 
+                var date = firstDay.AddDays(i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var position = $"x=\"{column * CellStep}\" y=\"{row * CellStep}\" width=\"{CellSize}\" height=\"{CellSize}\" rx=\"2\"";
+                if (i < firstSelectedIndex)
+                {
+                    //Days before the selected period are only an outline.
+                    html.Append($"<rect {position} style=\"fill:none;stroke:var(--bs-secondary-color)\"><title>{Encode(date + " " + outsideLabel)}</title></rect>");
+                    continue;
+                }
+
                 var fill = level > 0 ? "var(--bs-primary)" : "var(--bs-secondary-bg)";
-                var text = firstDay.AddDays(i).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ": " + values[i].ToString(CultureInfo.InvariantCulture);
-                html.Append($"<rect x=\"{column * CellStep}\" y=\"{row * CellStep}\" width=\"{CellSize}\" height=\"{CellSize}\" rx=\"2\" style=\"fill:{fill}\" fill-opacity=\"{LevelOpacity[level]}\"><title>{Encode(text)}</title></rect>");
+                var text = date + ": " + values[i].ToString(CultureInfo.InvariantCulture);
+                html.Append($"<rect {position} style=\"fill:{fill}\" fill-opacity=\"{LevelOpacity[level]}\"><title>{Encode(text)}</title></rect>");
             }
 
             html.Append("</svg>");

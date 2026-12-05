@@ -28,6 +28,22 @@ namespace TightWiki.Tests.Unit
         }
 
         [Fact]
+        public void BarChartHasTheSameWidthForAnyNumberOfItems()
+        {
+            var few = BarChart([new("Jan 2026", 3), new("Feb 2026", 1), new("Mar 2026", 7)]);
+            var items = new List<KeyValuePair<string, int>>();
+            for (int i = 0; i < 24; i++)
+            {
+                items.Add(new("Month " + i, i));
+            }
+            var many = BarChart(items);
+
+            Assert.Contains("viewBox=\"0 0 240 114\"", few);
+            Assert.Contains("viewBox=\"0 0 240 114\"", many);
+            Assert.Contains("<rect x=\"10\" y=\"0\" width=\"8\"", many);
+        }
+
+        [Fact]
         public void BarChartWithoutDataDoesNotFail()
         {
             var html = BarChart([]);
@@ -59,6 +75,25 @@ namespace TightWiki.Tests.Unit
             Assert.Contains("role=\"img\"", html);
             Assert.Contains("aria-label=\"Edits per day, total 4\"", html);
             Assert.Contains("viewBox=\"0 0 36 84\"", html);
+        }
+
+        [Fact]
+        public void HeatmapFadesTheCellsBeforeTheSelectedPeriod()
+        {
+            var firstDay = new DateTime(2026, 12, 1);
+            int[] values = [0, 3, 3];
+
+            var html = SvgChartHelper.Heatmap(values, firstDay, "label", 1, "(outside)").Value ?? string.Empty;
+
+            Assert.Contains("<title>2026-12-01 (outside)</title>", html);
+            Assert.Contains("<title>2026-12-02: 3</title>", html);
+            Assert.Equal(1, Occurrences(html, "style=\"fill:none;stroke:var(--bs-secondary-color)\""));
+            Assert.Equal(2, Occurrences(html, "fill-opacity=\"0.4\""));
+
+            //Without the period the output is the same as before.
+            var plain = SvgChartHelper.Heatmap(values, firstDay, "label").Value ?? string.Empty;
+            Assert.Equal(0, Occurrences(plain, "style=\"fill:none;stroke:var(--bs-secondary-color)\""));
+            Assert.Contains("<title>2026-12-01: 0</title>", plain);
         }
 
         [Fact]
