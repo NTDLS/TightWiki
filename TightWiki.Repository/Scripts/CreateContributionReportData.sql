@@ -46,3 +46,7 @@ WHERE
 	P.CreatedDate >= @From
 	AND P.CreatedDate < @ToExclusive
 	AND (@Namespace IS NULL OR COALESCE(P.Namespace, '') = @Namespace);
+
+--The per-user counts of the report look up these tables once per user.
+CREATE INDEX temp.IX_ReportEdit_UserId ON ReportEdit (UserId);
+CREATE INDEX temp.IX_ReportPage_UserId ON ReportPage (UserId);
