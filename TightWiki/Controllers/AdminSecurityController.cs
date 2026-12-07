@@ -963,6 +963,8 @@ namespace TightWiki.Controllers
         {
             try
             {
+                await SessionState.RequireAdminPermission();
+
                 var roles = await usersRepository.AutoCompleteRole(q);
 
                 return Json(roles.Select(o => new
@@ -984,6 +986,8 @@ namespace TightWiki.Controllers
         {
             try
             {
+                await SessionState.RequireAdminPermission();
+
                 var accounts = await usersRepository.AutoCompleteAccount(q);
 
                 return Json(accounts.Select(o => new
@@ -1005,6 +1009,8 @@ namespace TightWiki.Controllers
         {
             try
             {
+                await SessionState.RequireAdminPermission();
+
                 var pages = await pageRepository.AutoCompletePage(q);
 
                 var results = pages.Select(o => new
@@ -1038,6 +1044,8 @@ namespace TightWiki.Controllers
         {
             try
             {
+                await SessionState.RequireAdminPermission();
+
                 var namespaces = await pageRepository.AutoCompleteNamespace(q);
 
                 if (showCatchAll == true)

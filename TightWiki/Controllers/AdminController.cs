@@ -2385,6 +2385,8 @@ namespace TightWiki.Controllers
         [HttpPost("TestLdap")]
         public async Task<IActionResult> TestLdap([FromBody] LdapTestRequest req)
         {
+            await SessionState.RequireAdminPermission();
+
             var ldapAuthenticationConfiguration = await
                 configurationRepository.GetConfigurationEntryValuesByGroupName(TwConfigGroup.LDAPAuthentication);
 
