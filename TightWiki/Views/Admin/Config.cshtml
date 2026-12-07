@@ -106,6 +106,18 @@
                                             }
                                         </select>
                                     }
+                                    else if ($"{group.Name}:{entry.Name}" == "Functionality:Leaderboard Visibility")
+                                    {
+                                        <select name="@entry.ConfigurationGroupId:@entry.Id" id="@entry.ConfigurationGroupId:@entry.Id" class="form-select">
+                                            @{
+                                                var selectedVisibility = TightWiki.Library.LeaderboardVisibility.Normalize(entry.Value);
+                                            }
+                                            @foreach (var item in TightWiki.Library.LeaderboardVisibility.Values)
+                                            {
+                                                <option value="@item" selected=@(selectedVisibility == item ? "selected" : null)>@item</option>
+                                            }
+                                        </select>
+                                    }
                                     else if ($"{group.Name}:{entry.Name}" == "Membership:Default TimeZone" || $"{group.Name}:{entry.Name}" == "Customization:Default TimeZone")
                                     {
                                         <select name="@entry.ConfigurationGroupId:@entry.Id" id="@entry.ConfigurationGroupId:@entry.Id" class="form-select">

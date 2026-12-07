@@ -15,10 +15,12 @@ using TightWiki.Plugin.Interfaces.Repository;
 using TightWiki.Plugin.Library;
 using TightWiki.Plugin.Models;
 using TightWiki.Repository;
+using TightWiki.Repository.Helpers;
 using TightWiki.Repository.Models;
 using TightWiki.ViewModels.Profile;
 using TightWiki.ViewModels.Utility;
 using static TightWiki.Library.ImagesUtility;
+using static TightWiki.Plugin.TwConstants;
 
 namespace TightWiki.Controllers
 {
@@ -35,7 +37,8 @@ namespace TightWiki.Controllers
             TwConfiguration wikiConfiguration,
             UserManager<IdentityUser> userManager,
             ITwDatabaseManager databaseManager,
-            ApiTokenRepository apiTokenRepository
+            ApiTokenRepository apiTokenRepository,
+            ContributionRepository contributionRepository
         )
         : TwController<ProfileController>(logger, signInManager, userManager, localizer, wikiConfiguration, databaseManager)
     {
@@ -243,6 +246,56 @@ namespace TightWiki.Controllers
                     Avatar = accountProfile.Avatar
                 };
 
+                var now = DateTime.UtcNow;
+                var contributions = await contributionRepository.GetContributionSummaryByUserId(accountProfile.UserId);
+
+                model.JoinedDate = SessionState.LocalizeDateTime(accountProfile.CreatedDate);
+                model.JoinedAge = Utility.GetRelativeAge(accountProfile.CreatedDate, now, Localizer);
+                model.TotalRevisions = contributions?.TotalRevisions ?? 0;
+                model.PagesCreated = contributions?.PagesCreated ?? 0;
+                if (contributions?.LastEditDate != null)
+                {
+                    model.LastEditDate = SessionState.LocalizeDateTime(contributions.LastEditDate.Value);
+                    model.LastEditAge = Utility.GetRelativeAge(contributions.LastEditDate.Value, now, Localizer);
+                }
+
+                var editDays = await contributionRepository.GetEditsPerDayByUserId(accountProfile.UserId);
+                var dayList = new List<DateTime>();
+                foreach (var day in editDays)
+                {
+                    dayList.Add(day.Date);
+                }
+                var streaks = ContributionCalculator.GetStreaks(dayList, now.Date);
+                model.ActiveDays = editDays.Count;
+                model.LongestStreak = streaks.Longest;
+                model.CurrentStreak = streaks.Current;
+                if (editDays.Count > 0)
+                {
+                    model.FirstEditDate = editDays[0].Date;
+                    model.FirstEditAge = Utility.GetRelativeAge(editDays[0].Date, now, Localizer);
+                }
+
+                model.HeatmapFirstDay = now.Date.AddYears(-1).AddDays(1);
+                foreach (var day in ContributionCalculator.FillMissingDays(editDays, model.HeatmapFirstDay, now.Date))
+                {
+                    model.HeatmapValues.Add(day.Count);
+                    model.HeatmapTotal += day.Count;
+                }
+                model.MonthlyEdits = ContributionCalculator.FillMissingMonths(editDays, now.Date, 24);
+                foreach (var month in model.MonthlyEdits)
+                {
+                    model.MonthlyTotal += month.Count;
+                }
+
+                model.MostEditedPages = await contributionRepository.GetMostEditedPagesByUserId(accountProfile.UserId);
+                model.ViewsOfCreatedPages = await contributionRepository.GetViewsOfCreatedPagesByUserId(accountProfile.UserId);
+                model.NamespaceContributions = await contributionRepository.GetContributionsByNamespaceByUserId(accountProfile.UserId);
+                foreach (var item in model.NamespaceContributions)
+                {
+                    model.NamespaceMaxPagesContributedTo = Math.Max(model.NamespaceMaxPagesContributedTo, item.PagesContributedTo);
+                }
+                model.CanViewLeaderboard = await CanViewLeaderboard();
+
                 model.RecentlyModified = (await pageRepository.GetTopRecentlyModifiedPagesInfoByUserId(accountProfile.UserId, WikiConfiguration.DefaultProfileRecentlyModifiedCount))
                     .OrderByDescending(o => o.ModifiedDate).ThenBy(o => o.Name).ToList();
 
@@ -260,6 +313,90 @@ namespace TightWiki.Controllers
                 Logger.LogError(ex, "Error retrieving public profile for user {UserAccountName}", userAccountName);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Gets the contribution leaderboard. Who may see it is set by the "Leaderboard Visibility" configuration entry.
+        /// </summary>
+        [AllowAnonymous]
+        [HttpGet("Leaderboard")]
+        public async Task<ActionResult> Leaderboard()
+        {
+            try
+            {
+                if (!await CanViewLeaderboard())
+                {
+                    //For an anonymous visitor the notification also offers to log in and return here.
+                    return NotifyOfError(Localize("You are not authorized"), "/");
+                }
+                SessionState.Page.Name = Localize("Leaderboard");
+
+                var pageNumber = Math.Max(GetQueryValue("page", 1), 1);
+                var orderBy = GetQueryValue<string>("OrderBy");
+                var orderByDirection = GetQueryValue<string>("OrderByDirection");
+
+                var model = new LeaderboardViewModel()
+                {
+                    Entries = await contributionRepository.GetContributionLeaderboardPaged(pageNumber, orderBy, orderByDirection),
+                    LinkToProfiles = WikiConfiguration.EnablePublicProfiles,
+                    Trends = await contributionRepository.GetWikiTrends()
+                };
+
+                foreach (var day in model.Trends.DailyEdits)
+                {
+                    model.HeatmapValues.Add(day.Count);
+                    model.HeatmapTotal += day.Count;
+                }
+                if (model.Trends.TopNamespaces.Count > 0)
+                {
+                    //The namespaces are ordered by the edits, so the first one has the most.
+                    model.MaxNamespaceEdits = model.Trends.TopNamespaces[0].Edits;
+                }
+
+                var firstEntry = model.Entries.FirstOrDefault();
+                if (firstEntry != null)
+                {
+                    model.PaginationPageCount = firstEntry.PaginationPageCount;
+                    model.FirstRank = ((pageNumber - 1) * firstEntry.PaginationPageSize) + 1;
+                }
+
+                return View(model);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Error retrieving the contribution leaderboard.");
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Returns true if the current visitor may see the leaderboard, according to the "Leaderboard Visibility" configuration entry.
+        /// </summary>
+        [NonAction]
+        private async Task<bool> CanViewLeaderboard()
+        {
+            var configuredValue = await configurationRepository.Get<string>(TwConfigGroup.Functionality, "Leaderboard Visibility", nameof(TwRoles.Administrator));
+
+            //The roles only matter when the configured level is one of the built-in roles below Administrator.
+            var requiredLevel = LeaderboardVisibility.Normalize(configuredValue);
+            bool needsRoles = requiredLevel == nameof(TwRoles.Member) || requiredLevel == nameof(TwRoles.Contributor) || requiredLevel == nameof(TwRoles.Moderator);
+
+            var builtInRoleNames = new List<string>();
+            if (needsRoles && SessionState.IsAuthenticated && !SessionState.IsAdministrator)
+            {
+                var userId = SessionState.Profile.EnsureNotNull().UserId;
+                string[] roleNames = [nameof(TwRoles.Member), nameof(TwRoles.Contributor), nameof(TwRoles.Moderator)];
+                foreach (var roleName in roleNames)
+                {
+                    var role = await usersRepository.GetRoleByName(roleName);
+                    if (await usersRepository.IsAccountAMemberOfRole(userId, role.Id))
+                    {
+                        builtInRoleNames.Add(roleName);
+                    }
+                }
+            }
+
+            return LeaderboardVisibility.IsVisibleTo(configuredValue, SessionState.IsAuthenticated, SessionState.IsAdministrator, builtInRoleNames);
         }
 
         /// <summary>

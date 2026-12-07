@@ -28,6 +28,7 @@ namespace TightWiki.Repository.Helpers
         public ITwStatisticsRepository StatisticsRepository { get; private set; }
         public ITwUsersRepository UsersRepository { get; private set; }
         public ApiTokenRepository ApiTokenRepository { get; private set; }
+        public ContributionRepository ContributionRepository { get; private set; }
 
         public (string Name, SqliteManagedFactory Factory)[] Databases { get; private set; }
 
@@ -72,6 +73,7 @@ namespace TightWiki.Repository.Helpers
             PageRepository = new PageRepository(configuration, ConfigurationRepository, StatisticsRepository, AttachmentStorage, LoggingRepository);
             UsersRepository = new UsersRepository(configuration, ConfigurationRepository);
             ApiTokenRepository = new ApiTokenRepository(UsersRepository);
+            ContributionRepository = new ContributionRepository(PageRepository, ConfigurationRepository);
 
             Databases =
                 [

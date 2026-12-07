@@ -1,4 +1,6 @@
-﻿@using TightWiki
+﻿@using System.Globalization
+@using TightWiki
+@using TightWiki.Library
 @using TightWiki.Plugin
 @using TightWiki.Plugin.Interfaces
 @using TightWiki.Plugin.Library
@@ -74,6 +76,161 @@
             </div>
         </div>
     </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <span class="fw-semibold">
+                <i class="bi bi-bar-chart me-2"></i>@Localize("Contributions")
+            </span>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <tbody>
+                        <tr>
+                            <th scope="row" style="width: 180px;">@Localize("Joined")</th>
+                            <td>
+                                @Model.JoinedDate.ToShortDateString()
+                                <span class="text-muted">(@Model.JoinedAge)</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Total revisions")</th>
+                            <td>@Model.TotalRevisions</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Pages created")</th>
+                            <td>@Model.PagesCreated</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Last edit")</th>
+                            <td>
+                                @if (Model.LastEditDate != null)
+                                {
+                                    @Model.LastEditDate.Value.ToShortDateString()
+                                    <span class="text-muted">(@Model.LastEditAge)</span>
+                                }
+                                else
+                                {
+                                    @Localize("never")
+                                }
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("First edit")</th>
+                            <td>
+                                @if (Model.FirstEditDate != null)
+                                {
+                                    @Model.FirstEditDate.Value.ToShortDateString()
+                                    <span class="text-muted">(@Model.FirstEditAge)</span>
+                                }
+                                else
+                                {
+                                    @Localize("never")
+                                }
+                            </td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Active days")</th>
+                            <td>@Model.ActiveDays</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Longest streak")</th>
+                            <td>@Model.LongestStreak</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">@Localize("Current streak")</th>
+                            <td>@Model.CurrentStreak</td>
+                        </tr>
+                        @if (Model.ViewsOfCreatedPages != null)
+                        {
+                            <tr>
+                                <th scope="row">@Localize("Views of created pages")</th>
+                                <td>@Model.ViewsOfCreatedPages</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.ActiveDays > 0)
+            {
+                <div class="fw-semibold small mt-3 mb-1">@Localize("Most edited pages")</div>
+                <ul class="list-unstyled small mb-0">
+                    @foreach (var item in Model.MostEditedPages)
+                    {
+                        <li>
+                            <a class="text-decoration-none" href="@WikiConfiguration.BasePath/@item.Navigation">@item.Name</a>
+                            <span class="text-muted">(@item.Revisions)</span>
+                        </li>
+                    }
+                </ul>
+
+                <div class="fw-semibold small mt-3 mb-1">@Localize("Activity in the last 12 months")</div>
+                <div style="max-width: 480px;">
+                    @SvgChartHelper.Heatmap(Model.HeatmapValues, Model.HeatmapFirstDay,
+                        Localize("Edits per day in the last 12 months, total {0}", Model.HeatmapTotal))
+                </div>
+
+                <div class="fw-semibold small mt-3 mb-1">@Localize("Edits per month")</div>
+                <div style="max-width: 480px;">
+                    @SvgChartHelper.BarChart(Model.MonthlyEdits, o => o.Date.ToString("yyyy-MM", CultureInfo.InvariantCulture), o => o.Count,
+                        Localize("Edits per month in the last 24 months, total {0}", Model.MonthlyTotal))
+                </div>
+            }
+            @if (Model.CanViewLeaderboard)
+            {
+                <a class="btn btn-sm btn-outline-secondary mt-3" href="@WikiConfiguration.BasePath/Profile/Leaderboard">
+                    <i class="bi bi-trophy me-1"></i>@Localize("Leaderboard")
+                </a>
+            }
+        </div>
+    </div>
+
+    @if (Model.NamespaceContributions.Count > 0)
+    {
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <span class="fw-semibold">
+                    <i class="bi bi-folder me-2"></i>@Localize("Contributions by Namespace")
+                </span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th scope="col">@Localize("Namespace")</th>
+                            <th scope="col">@Localize("Pages created")</th>
+                            <th scope="col">@Localize("Pages contributed to")</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Model.NamespaceContributions)
+                        {
+                            <tr>
+                                <td>
+                                    @if (string.IsNullOrEmpty(item.Namespace))
+                                    {
+                                        <span class="text-muted">@Localize("(none)")</span>
+                                    }
+                                    else
+                                    {
+                                        @item.Namespace
+                                    }
+                                </td>
+                                <td>@item.PagesCreated</td>
+                                <td>
+                                    @item.PagesContributedTo
+                                    <div class="progress mt-1" style="height: 6px;" aria-hidden="true">
+                                        <div class="progress-bar" style="width: @(Model.NamespaceMaxPagesContributedTo > 0 ? item.PagesContributedTo * 100 / Model.NamespaceMaxPagesContributedTo : 0)%;"></div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
 }
 
 @if (Model.RecentlyModified.Count > 0)

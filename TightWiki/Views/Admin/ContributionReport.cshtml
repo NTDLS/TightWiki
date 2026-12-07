@@ -1,0 +1,292 @@
+@using System.Globalization
+@using TightWiki
+@using TightWiki.Library
+@using TightWiki.Plugin
+@using TightWiki.Plugin.Interfaces
+@using TightWiki.Plugin.Library
+@using TightWiki.ViewModels.Admin
+@inject ITwSharedLocalizationText Localizer
+@inject TwConfiguration WikiConfiguration
+
+@model ContributionReportViewModel
+@{
+    Layout = "_Layout";
+    var sessionState = ViewData["SessionState"] as TightWiki.TwSessionState ?? throw new Exception("Wiki State Context cannot be null.");
+    var selectedNamespace = Model.Filter.Namespace == null ? "" : (Model.Filter.Namespace == "" ? "(none)" : Model.Filter.Namespace);
+    var summary = new[]
+    {
+        new { Title = Localize("Users in the selection"), Value = Model.Report.UserCount },
+        new { Title = Localize("Active users"), Value = Model.Report.ActiveUsers },
+        new { Title = Localize("Edits"), Value = Model.Report.Edits },
+        new { Title = Localize("Pages created"), Value = Model.Report.PagesCreated },
+        new { Title = Localize("Pages contributed to"), Value = Model.Report.PagesContributedTo },
+        new { Title = Localize("Active days"), Value = Model.Report.ActiveDays }
+    };
+}
+
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+    <div>
+        <h3 class="mb-1">
+            @Localize("Contribution Report")
+        </h3>
+        <div class="text-muted">
+            @Localize("The contributions of the selected users and roles. Without a selection all users are included.")
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        @using (Html.BeginForm(FormMethod.Get, new { id = "reportFilterForm" }))
+        {
+            <input type="hidden" name="RoleId" id="reportRoleIds" />
+            <input type="hidden" name="UserId" id="reportUserIds" />
+            <div class="row g-3">
+                <div class="col-12 col-lg-6">
+                    <label for="reportRoles" class="form-label fw-bold">@Localize("Roles")</label>
+                    <select id="reportRoles" multiple style="width: 100%">
+                        @foreach (var role in Model.SelectedRoles)
+                        {
+                            <option value="@role.Id" selected>@role.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-lg-6">
+                    <label for="reportUsers" class="form-label fw-bold">@Localize("Users")</label>
+                    <select id="reportUsers" multiple style="width: 100%">
+                        @foreach (var user in Model.SelectedUsers)
+                        {
+                            <option value="@user.UserId" selected>@(string.IsNullOrWhiteSpace(user.EmailAddress) ? user.AccountName : $"{user.AccountName} ({user.EmailAddress})")</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label for="reportFrom" class="form-label fw-bold">@Localize("From")</label>
+                    <input type="date" class="form-control" id="reportFrom" name="From" min="2000-01-01" max="2100-12-31" value="@Model.Filter.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label for="reportTo" class="form-label fw-bold">@Localize("To")</label>
+                    <input type="date" class="form-control" id="reportTo" name="To" min="2000-01-01" max="2100-12-31" value="@Model.Filter.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" />
+                </div>
+                <div class="col-12 col-lg-4">
+                    <label for="reportNamespace" class="form-label fw-bold">@Localize("Namespace")</label>
+                    <select id="reportNamespace" name="Namespace" class="form-select">
+                        <option value="">@Localize("All namespaces")</option>
+                        @foreach (var item in Model.Namespaces)
+                        {
+                            var value = item == "" ? "(none)" : item;
+                            <option value="@value" selected="@(value == selectedNamespace)">@(item == "" ? Localize("(none)") : item)</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-12 col-lg-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100">@Localize("Show report")</button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">
+        <span class="fw-semibold">
+            <i class="bi bi-graph-up me-2"></i>@Localize("Summary")
+        </span>
+    </div>
+    <div class="card-body">
+        <table class="table table-sm align-middle mb-0">
+            <tbody>
+                @foreach (var item in summary)
+                {
+                    <tr>
+                        <th scope="row" style="width: 180px;">@item.Title</th>
+                        <td>@item.Value.ToString("N0")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <div class="row g-4 mt-1">
+            <div class="col-12 col-lg-6">
+                <div class="fw-semibold small mb-1">@(Model.ChartByDay ? Localize("Edits per day") : Localize("Edits per month"))</div>
+                <div style="max-width: 480px;">
+                    @SvgChartHelper.BarChart(Model.ChartEdits,
+                        o => o.Date.ToString(Model.ChartByDay ? "yyyy-MM-dd" : "yyyy-MM", CultureInfo.InvariantCulture), o => o.Count,
+                        Localize("Edits in the period, total {0}", Model.Report.Edits))
+                </div>
+            </div>
+            <div class="col-12 col-lg-6">
+                <div class="fw-semibold small mb-1">@Localize("Activity in the 12 months ending with the period (the days before the period are outlined)")</div>
+                <div style="max-width: 480px;">
+                    @SvgChartHelper.Heatmap(Model.HeatmapValues, Model.HeatmapFirstDay, Localize("Edits per day"),
+                        Model.HeatmapFirstSelectedIndex, Localize("(outside the selected period)"))
+                </div>
+            </div>
+        </div>
+
+        @if (Model.Report.TopNamespaces.Count > 0)
+        {
+            <div class="mt-4">
+                <div class="fw-semibold small mb-1">@Localize("Most edited namespaces")</div>
+                @foreach (var item in Model.Report.TopNamespaces)
+                {
+                    <div class="small">
+                        @if (string.IsNullOrEmpty(item.Namespace))
+                        {
+                            <span class="text-muted">@Localize("(none)")</span>
+                        }
+                        else
+                        {
+                            @item.Namespace
+                        }
+                        <span class="text-muted">(@item.Edits)</span>
+                        <div class="progress mb-1" style="height: 6px;" aria-hidden="true">
+                            <div class="progress-bar" style="width: @(item.Edits * 100 / Model.MaxNamespaceEdits)%;"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@if (Model.Report.Roles.Count > 0)
+{
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <span class="fw-semibold">
+                <i class="bi bi-people me-2"></i>@Localize("Roles")
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">@Localize("Role")</th>
+                        <th scope="col">@Localize("Members")</th>
+                        <th scope="col">@Localize("Active members")</th>
+                        <th scope="col">@Localize("Edits")</th>
+                        <th scope="col">@Localize("Pages created")</th>
+                        <th scope="col">@Localize("Edits per active member")</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var role in Model.Report.Roles)
+                    {
+                        <tr>
+                            <td>@role.RoleName</td>
+                            <td>@role.Members</td>
+                            <td>@role.ActiveMembers</td>
+                            <td>@role.Edits</td>
+                            <td>@role.PagesCreated</td>
+                            <td>@role.EditsPerActiveMember.ToString("N1")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">
+        <span class="fw-semibold">
+            <i class="bi bi-person-lines-fill me-2"></i>@Localize("Users")
+        </span>
+    </div>
+
+    @if (Model.PaginationPageCount > 1)
+    {
+        <div class="card-body pb-0">
+            @TwPageSelectorGenerator.Generate(Context.Request.QueryString, Model.PaginationPageCount, @class: "mb-3", localizer: Localizer)
+        </div>
+    }
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">@Localize("User")</th>
+                    <th scope="col" class="text-nowrap">
+                        <a class="link-body-emphasis text-decoration-none" href="?@TwQueryStringConverter.OrderHelper(sessionState, "Edits")">@Localize("Edits")</a>
+                    </th>
+                    <th scope="col" class="text-nowrap">
+                        <a class="link-body-emphasis text-decoration-none" href="?@TwQueryStringConverter.OrderHelper(sessionState, "PagesCreated")">@Localize("Pages created")</a>
+                    </th>
+                    <th scope="col" class="text-nowrap">
+                        <a class="link-body-emphasis text-decoration-none" href="?@TwQueryStringConverter.OrderHelper(sessionState, "ActiveDays")">@Localize("Active days")</a>
+                    </th>
+                    <th scope="col" class="text-nowrap">
+                        <a class="link-body-emphasis text-decoration-none" href="?@TwQueryStringConverter.OrderHelper(sessionState, "LastEditDate")">@Localize("Last edit")</a>
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in Model.Users)
+                {
+                    <tr>
+                        <td>
+                            <a class="text-decoration-none fw-semibold" href="@WikiConfiguration.BasePath/AdminSecurity/Account/@user.Navigation">@user.AccountName</a>
+                        </td>
+                        <td>@user.Edits</td>
+                        <td>@user.PagesCreated</td>
+                        <td>@user.ActiveDays</td>
+                        <td>@(user.LastEditDate == null ? "" : sessionState.LocalizeDateTime(user.LastEditDate.Value).ToString("yyyy-MM-dd"))</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if (Model.Users.Count == 0)
+    {
+        <div class="card-body text-muted">
+            @Localize("There are no users in the selection.")
+        </div>
+    }
+
+    @if (Model.PaginationPageCount > 1)
+    {
+        <div class="card-body pt-3">
+            @TwPageSelectorGenerator.Generate(Context.Request.QueryString, Model.PaginationPageCount, localizer: Localizer)
+        </div>
+    }
+</div>
+
+<style>
+    /*The selected items of a multiple select2 are not themed in base.css, so they would be unreadable in the dark theme.*/
+    #reportFilterForm .select2-container--default .select2-selection--multiple .select2-selection__choice {
+        background-color: var(--bs-secondary-bg);
+        color: var(--bs-body-color);
+        border-color: var(--bs-border-color);
+    }
+</style>
+
+<script>
+    function initAutoComplete(selector, url, placeholder) {
+        $(selector).select2({
+            placeholder: placeholder,
+            ajax: {
+                url: url,
+                dataType: 'json',
+                delay: 250,
+                data: params => ({ q: params.term }),
+                processResults: data => ({ results: data }),
+                cache: true
+            }
+        });
+    }
+
+    initAutoComplete('#reportRoles', '@WikiConfiguration.BasePath/AdminSecurity/AutoCompleteRole', @Json.Serialize(Localize("Select roles")));
+    initAutoComplete('#reportUsers', '@WikiConfiguration.BasePath/AdminSecurity/AutoCompleteAccount', @Json.Serialize(Localize("Select accounts")));
+
+    //The selected ids go to the query string as comma separated lists, so that the sort and page links keep them.
+    document.getElementById('reportFilterForm').addEventListener('submit', function () {
+        const roleIds = document.getElementById('reportRoleIds');
+        const userIds = document.getElementById('reportUserIds');
+        roleIds.value = ($('#reportRoles').val() || []).join(',');
+        userIds.value = ($('#reportUsers').val() || []).join(',');
+        roleIds.disabled = roleIds.value === '';
+        userIds.disabled = userIds.value === '';
+    });
+</script>
