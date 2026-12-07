@@ -454,7 +454,6 @@
 
 	<ItemGroup>
 		<Folder Include="Scripts\Initialization\PreInitialization\" />
-		<Folder Include="Scripts\Initialization\Versions\2.43.3\" />
 	</ItemGroup>
 
 	<ItemGroup>
