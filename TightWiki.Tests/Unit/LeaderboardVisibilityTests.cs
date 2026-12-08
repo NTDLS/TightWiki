@@ -97,7 +97,7 @@ namespace TightWiki.Tests.Unit
 
             //The resource names have an underscore in front of each number in the folder name.
             var matchingNames = assembly.GetManifestResourceNames()
-                .Where(o => o.Replace("_", "").EndsWith($"Versions.2.43.3.{ScriptFileName}")).ToList();
+                .Where(o => o.Replace("_", "").EndsWith($"Versions.2.44.0.{ScriptFileName}")).ToList();
             Assert.Single(matchingNames);
 
             var configurationRepository = fixture.Artifacts.DatabaseManager.ConfigurationRepository;
