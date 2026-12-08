@@ -3,7 +3,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
-		<Version>2.43.2</Version>
+		<Version>2.44.0</Version>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)'=='Release'">
@@ -229,7 +229,8 @@
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.43.1\^002^Config^SignupTermsConfigurationEntry.sql" />
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.43.1\^003^Config^PreHeaderConfigurationEntry.sql" />
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.43.1\^004^Config^HideNavbarBrandConfigurationEntry.sql" />
-		<EmbeddedResource Include="Scripts\Initialization\Versions\2.43.3\^000^Config^LeaderboardVisibilityConfigurationEntry.sql" />
+		<EmbeddedResource Include="Scripts\Initialization\Versions\2.44.0\^000^Config^LeaderboardVisibilityConfigurationEntry.sql" />
+		<EmbeddedResource Include="Scripts\Initialization\Versions\2.44.0\^001^Pages^ContributionIndexes.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionSummaryByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionsByNamespaceByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionLeaderboardPaged.sql" />
