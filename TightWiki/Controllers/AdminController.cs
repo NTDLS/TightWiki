@@ -2225,7 +2225,7 @@ namespace TightWiki.Controllers
                 if (!model.OriginalName.Equals(model.Emoji.Name, StringComparison.InvariantCultureIgnoreCase))
                 {
                     nameChanged = true;
-                    var checkName = emojiRepository.GetEmojiByName(model.Emoji.Name.ToLowerInvariant());
+                    var checkName = await emojiRepository.GetEmojiByName(model.Emoji.Name.ToLowerInvariant());
                     if (checkName != null)
                     {
                         ModelState.AddModelError("Emoji.Name", Localize("Emoji name is already in use."));
@@ -2401,7 +2401,7 @@ namespace TightWiki.Controllers
                 {
                     return NotifyOfError(ex.GetBaseException().Message, "/");
                 }
-                var emoji = emojiRepository.GetEmojiByName(name);
+                var emoji = await emojiRepository.GetEmojiByName(name);
 
                 if (model.UserSelection == true && emoji != null)
                 {
