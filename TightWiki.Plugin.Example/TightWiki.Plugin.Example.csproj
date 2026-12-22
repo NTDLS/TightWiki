@@ -12,6 +12,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+	  <!-- Overrides the vulnerable version required by the published TightWiki.Plugin package. Remove once a newer package is referenced. -->
+	  <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
 	  <PackageReference Include="TightWiki.Plugin" Version="2.44.0" />
 	</ItemGroup>
 </Project>

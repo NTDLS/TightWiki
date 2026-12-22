@@ -13,8 +13,10 @@
 
 	<ItemGroup>
 		<PackageReference Include="Dapper" Version="2.1.100" />
+		<!-- Pinned to override the vulnerable version pulled in transitively. -->
+		<PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
 		<PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
-		<PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.14" />
+		<PackageReference Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
 		<PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
 		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
 	</ItemGroup>
