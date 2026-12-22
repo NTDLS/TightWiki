@@ -3,7 +3,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
-		<Version>2.44.0</Version>
+		<Version>2.44.1</Version>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)'=='Release'">
@@ -12,6 +12,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="TightWiki.Plugin" Version="2.43.2" />
+	  <!-- Overrides the vulnerable version required by the published TightWiki.Plugin package. Remove once a newer package is referenced. -->
+	  <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+	  <PackageReference Include="TightWiki.Plugin" Version="2.44.0" />
 	</ItemGroup>
 </Project>

@@ -474,6 +474,7 @@
             document.getElementById('linkInternalDiv').style.display = 'block';
             document.getElementById('linkExternalDiv').style.display = 'none';
             document.getElementById('insertLinkModalLinkURL').value = '';
+            document.getElementById('insertLinkModalLinkTarget').value = '';
             const $select = $('#insertLinkModalLinkPage');
             $select.val(null).trigger('change');
             return;
@@ -521,8 +522,19 @@
         const linkText = document.getElementById('insertLinkModalLinkTitle').value.trim();
         const linkMode = document.querySelector('input[name="linkMode"]:checked')?.value;
 
+        const target = document.getElementById('insertLinkModalLinkTarget').value;
+
         let markdown = '';
         let isValid = true;
+
+        // The second link argument is always the link text, so a target can only follow some text.
+        // When the user did not enter any, repeat what the wiki would have displayed by default.
+        const buildLink = (link, defaultText) => {
+            if (target) {
+                return `[[${link}, \"${linkText || defaultText}\", target:${target}]]`;
+            }
+            return linkText ? `[[${link}, \"${linkText}\"]]` : `[[${link}]]`;
+        };
 
         if (linkMode === 'page') {
             const selected = $('#insertLinkModalLinkPage').select2('data')[0];
@@ -530,14 +542,8 @@
                 alert(@Json.Serialize(Localize("Select a wiki page.")));
                 isValid = false;
             } else {
-
-                if(!linkText)
-                {
-                    markdown = `[[${selected.text}]]`
-                }
-                else{
-                    markdown = `[[${selected.text}, \"${linkText}\"]]`
-                }
+                const pageName = selected.text.split('::').pop().trim();
+                markdown = buildLink(selected.text, pageName);
             }
         } else if (linkMode === 'url') {
             const url = document.getElementById('insertLinkModalLinkURL').value.trim();
@@ -548,14 +554,7 @@
                 alert(@Json.Serialize(Localize("URL must start with")) + " http://, https:// or mailto:");
                 isValid = false;
             } else {
-
-                if(!linkText)
-                {
-                    markdown = `[[${url}]]`
-                }
-                else{
-                    markdown = `[[${url}, \"${linkText}\"]]`
-                }
+                markdown = buildLink(url, url);
             }
         } else {
             isValid = false;
@@ -572,7 +571,7 @@
         const cursor = doc.getCursor();
         doc.setSelection({
             line: cursor.line,
-            ch: cursor.ch - (markdown.length + 4)
+            ch: cursor.ch - markdown.length
         }, {
             line: cursor.line,
             ch: cursor.ch
@@ -845,7 +844,7 @@
            const cursor = doc.getCursor();
            doc.setSelection({
                line: cursor.line,
-               ch: cursor.ch - (markdown.length + 4)
+               ch: cursor.ch - markdown.length
            }, {
                line: cursor.line,
                ch: cursor.ch
@@ -1398,7 +1397,7 @@
 
                 <div>
                     <label for="insertLinkModalLinkTitle" class="form-label fw-bold">@Localize("Link Text (Optional)")</label>
-                    <input id="insertLinkModalLinkTitle" type="url" class="form-control" placeholder="@Localize("Link Text (Optional)")" />
+                    <input id="insertLinkModalLinkTitle" type="text" class="form-control" placeholder="@Localize("Link Text (Optional)")" />
                 </div>
 
                 <div id="linkInternalDiv">
@@ -1409,6 +1408,18 @@
                 <div id="linkExternalDiv" style="display: none;">
                     <label for="insertLinkModalLinkURL" class="form-label fw-bold">@Localize("External URL")</label>
                     <input id="insertLinkModalLinkURL" type="url" class="form-control" placeholder="https://example.com or mailto:name@example.com" />
+                </div>
+
+                <div class="mt-3">
+                    <label for="insertLinkModalLinkTarget" class="form-label fw-bold">@Localize("Open In")</label>
+                    <select id="insertLinkModalLinkTarget" class="form-select">
+                        <option value="" selected>@Localize("Same tab (default)")</option>
+                        <option value="blank">@Localize("New tab")</option>
+                        <option value="self">@Localize("Current frame (self)")</option>
+                        <option value="parent">@Localize("Surrounding frame (parent)")</option>
+                        <option value="top">@Localize("Whole window, leaving all frames (top)")</option>
+                    </select>
+                    <div class="form-text">@Localize("The frame options only matter when the wiki is embedded in another page.")</div>
                 </div>
             </div>
 

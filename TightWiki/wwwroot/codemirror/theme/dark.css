@@ -36,3 +36,6 @@
 .cm-s-dark .cm-error {color: #F44747;}
 .cm-s-dark .cm-invalidchar {color: #F44747;}
 .CodeMirror-composing {border-bottom: 2px solid;}
+.cm-s-dark .CodeMirror-selected {background: #3A3836;}
+.cm-s-dark.CodeMirror-focused .CodeMirror-selected {background: #3E4C6B;}
+.cm-s-dark .CodeMirror-line::selection, .cm-s-dark .CodeMirror-line > span::selection, .cm-s-dark .CodeMirror-line > span > span::selection {background: #3E4C6B;}

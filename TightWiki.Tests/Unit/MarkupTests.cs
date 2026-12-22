@@ -98,6 +98,10 @@ namespace TightWiki.Tests.Unit
         [InlineData("[[Home, image:Builtin :: Media/TightWiki Icon 6.png, 25]]", "<a href=\"/home\"><img src=\"/Page/Image/Builtin :: Media/TightWiki Icon 6.png?Scale=25\" /></a>")]
         [InlineData("[[Home, image:Builtin :: Media/TightWiki Icon 6.png, target:blank]]", "<a href=\"/home\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"/Page/Image/Builtin :: Media/TightWiki Icon 6.png?Scale=100\" /></a>")]
         [InlineData("[[Home, image:Builtin :: Media/TightWiki Icon 6.png, 25, target:blank]]", "<a href=\"/home\" target=\"_blank\" rel=\"noopener noreferrer\"><img src=\"/Page/Image/Builtin :: Media/TightWiki Icon 6.png?Scale=25\" /></a>")]
+        //The forms written by the editor's "insert link" dialog, which quotes the text.
+        [InlineData("[[Home, \"Home\", target:self]]", "<a href=\"/home\" target=\"_self\" rel=\"noopener noreferrer\">Home</a>")]
+        [InlineData("[[Home, \"Some, text\", target:parent]]", "<a href=\"/home\" target=\"_parent\" rel=\"noopener noreferrer\">Some, text</a>")]
+        [InlineData("[[https://example.com, \"https://example.com\", target:top]]", "<a href=\"https://example.com\" target=\"_top\" rel=\"noopener noreferrer\">https://example.com</a>")]
         //Invalid options.
         [InlineData("[[Home, Text, bogus]]", "unknown argument &quot;bogus&quot;")]
         [InlineData("[[Home, Text, target:blank, target:self]]", "target specified more than once")]
