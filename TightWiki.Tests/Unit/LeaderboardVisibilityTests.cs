@@ -1,6 +1,6 @@
 using TightWiki.Library;
-using TightWiki.Plugin;
 using TightWiki.Library.Caching;
+using TightWiki.Plugin;
 using TightWiki.Repository.Helpers;
 using static TightWiki.Plugin.TwConstants;
 

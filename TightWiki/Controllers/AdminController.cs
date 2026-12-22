@@ -15,7 +15,6 @@ using TightWiki.Plugin.Library;
 using TightWiki.Plugin.Models;
 using TightWiki.Repository;
 using TightWiki.Repository.Helpers;
-using TightWiki.Repository.Models;
 using TightWiki.ViewModels.Admin;
 using TightWiki.ViewModels.Utility;
 using static TightWiki.Plugin.TwConstants;
