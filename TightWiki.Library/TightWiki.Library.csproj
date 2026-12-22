@@ -8,10 +8,10 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.1" />
+		<PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.14" />
 		<PackageReference Include="System.DirectoryServices.Protocols" Version="10.0.14" />
-		<PackageReference Include="MailKit" Version="5.0.0" />
+		<PackageReference Include="MailKit" Version="5.2.0" />
 		<PackageReference Include="System.Runtime.Caching" Version="10.0.14" />
 		<PackageReference Include="System.IO.Hashing" Version="10.0.12" />
 	</ItemGroup>

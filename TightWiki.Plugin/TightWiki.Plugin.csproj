@@ -53,7 +53,7 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
 		<PackageReference Include="NTDLS.Helpers" Version="1.4.0" />
-		<PackageReference Include="NTDLS.SqliteDapperWrapper" Version="1.4.6" />
+		<PackageReference Include="NTDLS.SqliteDapperWrapper" Version="1.5.0" />
 	</ItemGroup>
 
 </Project>

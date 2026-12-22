@@ -12,6 +12,6 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-	  <PackageReference Include="TightWiki.Plugin" Version="2.43.2" />
+	  <PackageReference Include="TightWiki.Plugin" Version="2.44.0" />
 	</ItemGroup>
 </Project>
