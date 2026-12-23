@@ -44,7 +44,7 @@ namespace TightWiki.Areas.Identity.Pages.Account.Manage
         {
             if (RecoveryCodes == null || RecoveryCodes.Length == 0)
             {
-                return RedirectToPage($"{_wikiConfiguration.BasePath}/Identity/TwoFactorAuthentication");
+                return RedirectToPage("./TwoFactorAuthentication");
             }
 
             return Page();

@@ -134,11 +134,11 @@ namespace TightWiki.Areas.Identity.Pages.Account.Manage
             {
                 var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
                 RecoveryCodes = recoveryCodes.ToArray();
-                return RedirectToPage($"{WikiConfiguration.BasePath}/Identity/ShowRecoveryCodes");
+                return RedirectToPage("./ShowRecoveryCodes");
             }
             else
             {
-                return RedirectToPage($"{WikiConfiguration.BasePath}/Identity/TwoFactorAuthentication");
+                return RedirectToPage("./TwoFactorAuthentication");
             }
         }
 

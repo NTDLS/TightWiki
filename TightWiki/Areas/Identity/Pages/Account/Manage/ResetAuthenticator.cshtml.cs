@@ -62,7 +62,7 @@ namespace TightWiki.Areas.Identity.Pages.Account.Manage
             await _signInManager.RefreshSignInAsync(user);
             StatusMessage = Localize("Your authenticator app key has been reset, you will need to configure your authenticator app using the new key.");
 
-            return RedirectToPage($"{WikiConfiguration.BasePath}/Identity/EnableAuthenticator");
+            return RedirectToPage("./EnableAuthenticator");
         }
     }
 }

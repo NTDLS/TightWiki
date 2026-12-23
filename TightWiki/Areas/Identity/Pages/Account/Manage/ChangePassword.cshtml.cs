@@ -101,7 +101,7 @@ namespace TightWiki.Areas.Identity.Pages.Account.Manage
             var hasPassword = await _userManager.HasPasswordAsync(user);
             if (!hasPassword)
             {
-                return RedirectToPage($"{WikiConfiguration.BasePath}/Identity/SetPassword");
+                return RedirectToPage("./SetPassword");
             }
 
             return Page();
