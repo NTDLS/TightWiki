@@ -191,7 +191,7 @@ namespace TightWiki.Areas.Identity.Pages.Account
 
                                         //User exits but does not have a profile.
                                         //This means that the user has authenticated with LDSP, but has yet to complete the signup process.
-                                        return RedirectToPage($"{WikiConfiguration.BasePath}/Account/LdapLoginSupplemental", new { UserId = foundUser.Id, ReturnUrl });
+                                        return RedirectToPage("/Account/LdapLoginSupplemental", new { UserId = foundUser.Id, ReturnUrl });
                                     }
                                 }
 

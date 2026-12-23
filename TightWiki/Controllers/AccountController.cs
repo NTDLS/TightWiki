@@ -97,7 +97,7 @@ namespace TightWiki.Controllers
 
                         //User exists but does not have a profile.
                         //This means that the user has authenticated externally, but has yet to complete the signup process.
-                        return RedirectToPage($"{WikiConfiguration.BasePath}/Account/ExternalLoginSupplemental", new { ReturnUrl = returnUrl });
+                        return RedirectToPage("/Account/ExternalLoginSupplemental", new { ReturnUrl = returnUrl });
                     }
 
                     return Redirect(returnUrl);
@@ -131,7 +131,7 @@ namespace TightWiki.Controllers
 
                             //User exists but does not have a profile.
                             //This means that the user has authenticated externally, but has yet to complete the signup process.
-                            return RedirectToPage($"{WikiConfiguration.BasePath}/Account/ExternalLoginSupplemental", new { ReturnUrl = returnUrl });
+                            return RedirectToPage("/Account/ExternalLoginSupplemental", new { ReturnUrl = returnUrl });
                         }
 
                         return Redirect(returnUrl);
@@ -145,7 +145,7 @@ namespace TightWiki.Controllers
                             return Redirect($"{WikiConfiguration.BasePath}/Identity/Account/RegistrationIsNotAllowed");
                         }
 
-                        return RedirectToPage($"{WikiConfiguration.BasePath}/Account/ExternalLoginSupplemental", new { ReturnUrl = returnUrl });
+                        return RedirectToPage("/Account/ExternalLoginSupplemental", new { ReturnUrl = returnUrl });
                     }
                 }
             }
