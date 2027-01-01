@@ -3,8 +3,8 @@ UPDATE FeatureTemplate SET PageId = NULL WHERE PageId = @PageId;
 INSERT INTO deletedpages_db.[PageComment](Id,PageId,CreatedDate,UserId,Body)
 SELECT Id,PageId,CreatedDate,UserId,Body FROM [PageComment] WHERE PageId = @PageId;
 
-INSERT INTO deletedpages_db.[PageRevision](PageId,Name,Namespace,Description,Body,Revision,ChangeSummary,ModifiedByUserId,ModifiedDate,DataHash)
-SELECT PageId,Name,Namespace,Description,Body,Revision,ChangeSummary,ModifiedByUserId,ModifiedDate,DataHash FROM [PageRevision] WHERE PageId = @PageId;
+INSERT INTO deletedpages_db.[PageRevision](PageId,Name,Namespace,Description,Body,Revision,ChangeSummary,ModifiedByUserId,ModifiedDate,DataHash,SourceHash)
+SELECT PageId,Name,Namespace,Description,Body,Revision,ChangeSummary,ModifiedByUserId,ModifiedDate,DataHash,SourceHash FROM [PageRevision] WHERE PageId = @PageId;
 
 INSERT INTO deletedpages_db.[PageRevisionAttachment](PageId,PageFileId,FileRevision,PageRevision)
 SELECT PageId,PageFileId,FileRevision,PageRevision FROM [PageRevisionAttachment] WHERE PageId = @PageId;

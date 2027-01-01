@@ -261,6 +261,8 @@ namespace TightWiki
                     This server gives access to the wiki "{wikiConfigurationManager.WikiConfiguration.Name}", which runs on TightWiki.
                     TightWiki uses its own markup language, not Markdown, so read get_wiki_syntax_help before creating or editing a page.
                     After saving a page, fix any errors that are returned.
+                    To change part of a page use edit_page. To keep pages in step with source files, store a hash of each file as the
+                    sourceHash of its page, list_namespace_pages returns them all so that only out of date pages have to be read.
                     """)
                 .WithHttpTransport(options => options.Stateless = true)
                 .WithTools<TwMcpReadTools>()

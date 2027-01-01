@@ -69,6 +69,12 @@ namespace TightWiki.Plugin.Models
         public int DataHash { get; set; }
 
         /// <summary>
+        /// An opaque value that identifies the version of the external source the page was written from,
+        /// null when there is none. It belongs to a revision: saving a new revision does not carry it over.
+        /// </summary>
+        public string? SourceHash { get; set; }
+
+        /// <summary>
         /// Returns a truncated version of the description, cut at a word boundary near 64 characters and capped at 100 characters.
         /// </summary>
         public string EllipseDescription

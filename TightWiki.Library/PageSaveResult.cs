@@ -9,6 +9,9 @@ namespace TightWiki.Library
     {
         public PageSaveError Error { get; set; }
 
+        /// <summary>The number of the edit that could not be applied, starting at 1.</summary>
+        public int FailedEdit { get; set; }
+
         /// <summary>The saved page, set when the page was saved.</summary>
         public TwPage? Page { get; set; }
 

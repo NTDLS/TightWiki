@@ -226,5 +226,113 @@ namespace TightWiki.Tests.Unit
 
             Assert.Null(result);
         }
+
+        private static ApiPageEdit Edit(string oldText, string newText) => new() { OldText = oldText, NewText = newText };
+
+        private async Task<string?> GetSourceHash(string navigation)
+            => (await Repository.GetPageRevisionByNavigation(navigation))!.SourceHash;
+
+        [Fact]
+        public async Task AnEditReplacesOnlyTheGivenTextAndKeepsTheLineEndings()
+        {
+            var existing = await CreateExistingPage("ApiWriteServiceTests edit", "First line.\r\nSecond line.\r\nThird line.");
+
+            var result = await (await CreateService()).EditPage(existing.Navigation, existing.Revision,
+                [Edit("First line.\nSecond", "First line.\nChanged"), Edit("Changed line.", "Changed again.")], "Changed it.");
+
+            Assert.Equal(PageSaveError.None, result!.Error);
+            Assert.Equal(existing.Revision + 1, result.Page!.Revision);
+            Assert.Equal("First line.\r\nChanged again.\r\nThird line.", result.Page.Body);
+        }
+
+        [Theory]
+        [InlineData("Missing", PageSaveError.EditTextNotFound)]
+        [InlineData("line", PageSaveError.EditTextNotUnique)]
+        [InlineData("", PageSaveError.EditIncomplete)]
+        public async Task NothingIsSavedWhenAnEditCannotBeApplied(string oldText, PageSaveError expected)
+        {
+            var existing = await CreateExistingPage("ApiWriteServiceTests edit " + expected, "One line.\nTwo line.");
+
+            var result = await (await CreateService()).EditPage(existing.Navigation, existing.Revision,
+                [Edit("One", "1"), Edit(oldText, "x")], "Changed it.", "abc");
+
+            Assert.Equal(expected, result!.Error);
+            Assert.Equal(2, result.FailedEdit);
+            var page = (await Repository.GetPageRevisionByNavigation(existing.Navigation))!;
+            Assert.Equal(existing.Revision, page.Revision);
+            Assert.Equal("One line.\nTwo line.", page.Body);
+            Assert.Null(page.SourceHash);
+        }
+
+        [Fact]
+        public async Task ASaveWithoutASourceHashLeavesThePageWithoutOne()
+        {
+            var service = await CreateService();
+            var created = await service.CreatePage("ApiWriteServiceTests hash", "The body.", null, "Added a page.", "hash-1");
+            var navigation = created.Page!.Navigation;
+            Assert.Equal("hash-1", await GetSourceHash(navigation));
+
+            var updated = await service.UpdatePage(navigation, created.Page.Revision, "Changed body.", null, "Changed it.");
+            Assert.Null(await GetSourceHash(navigation));
+            Assert.Equal("hash-1", (await Repository.GetPageRevisionByNavigation(navigation, created.Page.Revision))!.SourceHash);
+
+            var edited = await service.EditPage(navigation, updated!.Page!.Revision, [Edit("Changed", "Edited")], "Edited it.", "hash-2");
+            Assert.Equal("hash-2", await GetSourceHash(navigation));
+
+            await service.UpdatePage(navigation, edited!.Page!.Revision, "Edited body.", null, "Cleared it.", "");
+            Assert.Null(await GetSourceHash(navigation));
+        }
+
+        [Fact]
+        public async Task ASaveInTheWebUiDoesNotCarryTheSourceHashForward()
+        {
+            var service = await CreateService();
+            var created = await service.CreatePage("ApiWriteServiceTests web edit", "The body.", null, "Added a page.", "hash-1");
+            var navigation = created.Page!.Navigation;
+
+            //The web editor and the revert both save a page object that was loaded with the hash.
+            var loaded = (await Repository.GetPageRevisionByNavigation(navigation))!;
+            Assert.Equal("hash-1", loaded.SourceHash);
+            loaded.Body = "Edited by hand.";
+            await Repository.UpsertPage(fixture.Artifacts.Engine, new TwVerbatimLocalizationText(), loaded);
+
+            Assert.Null(await GetSourceHash(navigation));
+            var namespacePages = await Repository.GetPageInfoByNamespaces([created.Page.Namespace]);
+            Assert.Null(namespacePages.Single(o => o.Navigation == navigation).SourceHash);
+        }
+
+        [Fact]
+        public async Task SettingTheSourceHashDoesNotSaveARevision()
+        {
+            var existing = await CreateExistingPage("ApiWriteServiceTests set hash", "The body.");
+            var service = await CreateService();
+
+            var result = await service.SetSourceHash(existing.Navigation, existing.Revision, "hash-1");
+
+            Assert.Equal(PageSaveError.None, result!.Error);
+            var page = (await Repository.GetPageRevisionByNavigation(existing.Navigation))!;
+            Assert.Equal("hash-1", page.SourceHash);
+            Assert.Equal(existing.Revision, page.Revision);
+
+            var stale = await service.SetSourceHash(existing.Navigation, existing.Revision + 1, "hash-2");
+            Assert.Equal(PageSaveError.RevisionConflict, stale!.Error);
+
+            var tooLong = await service.SetSourceHash(existing.Navigation, existing.Revision,
+                new string('a', ApiWriteService.MaximumSourceHashLength + 1));
+            Assert.Equal(PageSaveError.SourceHashInvalid, tooLong!.Error);
+            Assert.Equal("hash-1", await GetSourceHash(existing.Navigation));
+        }
+
+        [Fact]
+        public async Task TheSourceHashSurvivesDeletingAndRestoringThePage()
+        {
+            var existing = await CreateExistingPage("ApiWriteServiceTests hash deleted", "The body.");
+            await (await CreateService()).SetSourceHash(existing.Navigation, existing.Revision, "hash-1");
+
+            await Repository.MovePageToDeletedById(existing.Id, await GetAuthorUserId());
+            await Repository.RestoreDeletedPageByPageId(existing.Id);
+
+            Assert.Equal("hash-1", await GetSourceHash(existing.Navigation));
+        }
     }
 }

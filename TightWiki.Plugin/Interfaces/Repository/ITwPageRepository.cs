@@ -446,6 +446,11 @@ namespace TightWiki.Plugin.Interfaces.Repository
         Task<bool> SetPageAttachmentCaption(string pageNavigation, string fileNavigation, string? caption);
 
         /// <summary>
+        /// Sets the source hash of a page revision, or removes it when the value is empty. No revision is created.
+        /// </summary>
+        Task SetPageSourceHash(int pageId, int revision, string? sourceHash);
+
+        /// <summary>
         /// Returns a paged list of file attachment info records for the specified page navigation path and revision.
         /// </summary>
         Task<List<TwPageFileAttachmentInfo>> GetPageFilesInfoByPageNavigationAndPageRevisionPaged(string pageNavigation, int pageNumber, int? pageSize = null, int? pageRevision = null);
