@@ -60,7 +60,7 @@
             { TwBootstrapStyle.Secondary, new TwFillStyler("text-white", "bg-secondary") },
             { TwBootstrapStyle.Info, new TwFillStyler("text-white", "bg-info") },
             { TwBootstrapStyle.Success, new TwFillStyler("text-white", "bg-success") },
-            { TwBootstrapStyle.Warning, new TwFillStyler("bg-warning", "") },
+            { TwBootstrapStyle.Warning, new TwFillStyler("text-dark", "bg-warning") },
             { TwBootstrapStyle.Danger, new TwFillStyler("text-white", "bg-danger") },
             { TwBootstrapStyle.Light, new TwFillStyler("text-black", "bg-light") },
             { TwBootstrapStyle.Dark, new TwFillStyler("text-white", "bg-dark") }

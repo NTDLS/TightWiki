@@ -56,14 +56,14 @@
         private static readonly Dictionary<TwBootstrapStyle, TwBorderStyler> BorderStyles = new()
         {
             { TwBootstrapStyle.Muted, new TwBorderStyler("text-muted", "") },
-            { TwBootstrapStyle.Primary, new TwBorderStyler("text-dark", "border-primary") },
-            { TwBootstrapStyle.Secondary, new TwBorderStyler("text-dark", "border-secondary") },
-            { TwBootstrapStyle.Info, new TwBorderStyler("text-dark", "border-info") },
-            { TwBootstrapStyle.Success, new TwBorderStyler("text-dark", "border-success") },
-            { TwBootstrapStyle.Warning, new TwBorderStyler("text-dark", "border-warning") },
-            { TwBootstrapStyle.Danger, new TwBorderStyler("text-dark", "border-danger") },
-            { TwBootstrapStyle.Light, new TwBorderStyler("text-dark", "border-light") },
-            { TwBootstrapStyle.Dark, new TwBorderStyler("text-dark", "border-dark") }
+            { TwBootstrapStyle.Primary, new TwBorderStyler("", "border-primary") },
+            { TwBootstrapStyle.Secondary, new TwBorderStyler("", "border-secondary") },
+            { TwBootstrapStyle.Info, new TwBorderStyler("", "border-info") },
+            { TwBootstrapStyle.Success, new TwBorderStyler("", "border-success") },
+            { TwBootstrapStyle.Warning, new TwBorderStyler("", "border-warning") },
+            { TwBootstrapStyle.Danger, new TwBorderStyler("", "border-danger") },
+            { TwBootstrapStyle.Light, new TwBorderStyler("", "border-light") },
+            { TwBootstrapStyle.Dark, new TwBorderStyler("", "border-dark") }
         };
 
         /// <summary>

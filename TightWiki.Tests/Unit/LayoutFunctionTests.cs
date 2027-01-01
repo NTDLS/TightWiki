@@ -26,6 +26,26 @@ namespace TightWiki.Tests.Unit
             Assert.Contains("other</div></div>", html);
         }
 
+        //Forcing dark text on a card makes it unreadable on the dark theme.
+        [Theory]
+        [InlineData("primary")]
+        [InlineData("warning")]
+        [InlineData("light")]
+        public async Task CardTextFollowsTheTheme(string style)
+        {
+            var html = await Render($"{{{{Card({style}, Title)\ntext\n}}}}");
+
+            Assert.DoesNotContain("text-dark", html.Substring(0, html.IndexOf("card-header")));
+        }
+
+        [Fact]
+        public async Task WarningCardHeadersUseDarkTextOnYellow()
+        {
+            var html = await Render("{{Card(warning, Title)\ntext\n}}");
+
+            Assert.Contains("card-header text-dark bg-warning", html);
+        }
+
         [Fact]
         public async Task CardsCanBePlacedInColumns()
         {
