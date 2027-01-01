@@ -142,6 +142,8 @@ namespace TightWiki.Engine
                 {
                 }
 
+                AssignHeadingAnchors(pageContent);
+
                 //Now we transform post-processing functions, these are functions that need to be
                 //  transformed after all other transformations have been done. For example, we
                 //  can't build a table-of-contents until we have parsed the entire page and
@@ -188,6 +190,38 @@ namespace TightWiki.Engine
             }
 
             return this;
+        }
+
+        /// <summary>
+        /// Gives the headings their final ids, in the order they appear on the page, so that the first of the headings
+        /// with the same text is the one that a link to that text goes to.
+        /// </summary>
+        private void AssignHeadingAnchors(TwString pageContent)
+        {
+            var used = new HashSet<string>();
+
+            foreach (var heading in TableOfContents.Where(o => o.Anchor != null).OrderBy(o => o.StartingPosition))
+            {
+                var anchor = heading.Anchor!;
+                for (int number = 2; !used.Add(anchor); number++)
+                {
+                    anchor = $"{heading.Anchor}_{number}";
+                }
+
+                foreach (var format in new[] { "id=\"{0}\"", "href=\"#{0}\"" })
+                {
+                    var temporary = string.Format(format, heading.HrefTag);
+                    var final = string.Format(format, anchor);
+
+                    pageContent.Replace(temporary, final);
+                    foreach (var match in Matches.Values)
+                    {
+                        match.Content = match.Content.Replace(temporary, final);
+                    }
+                }
+
+                heading.HrefTag = anchor;
+            }
         }
 
         private async Task<int> TransformAll(TwString pageContent)

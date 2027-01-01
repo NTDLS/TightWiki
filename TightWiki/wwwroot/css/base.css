@@ -25,6 +25,7 @@
     margin-top: 0.9rem;
     font-weight: 600;
     line-height: 1.2; /*Must not be 0, a heading that wraps onto a second line (such as on a phone) would be drawn over itself.*/
+    scroll-margin-top: 4.5rem; /*A linked heading would otherwise be hidden behind the menu when that is fixed to the top.*/
 }
     /*The page source has a new line after every heading, which would otherwise leave an empty line under it.*/
     .tw-heading + br {

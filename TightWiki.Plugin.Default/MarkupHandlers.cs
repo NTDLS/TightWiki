@@ -1,4 +1,5 @@
-﻿using System.Web;
+﻿using System.Text.RegularExpressions;
+using System.Web;
 using TightWiki.Plugin.Attributes;
 using TightWiki.Plugin.Attributes.Handlers;
 using TightWiki.Plugin.Engine;
@@ -78,13 +79,15 @@ namespace TightWiki.Plugin.Default
             }
             if (headingMarkers >= 2)
             {
-                string link = state.GetNextTagMarker("Toc");
                 string text = match.Value.Substring(headingMarkers).Trim().Trim(['=']).Trim();
+
+                //A temporary id, the engine replaces it with one made from the anchor once all headings are known.
+                string link = state.GetNextTagMarker("Toc");
 
                 int depth = headingMarkers - 1;
 
                 depth = Math.Clamp(depth, 1, 6);
-                state.TableOfContents.Add(new TwTableOfContentsTag(headingMarkers - 1, match.Index, link, text));
+                state.TableOfContents.Add(new TwTableOfContentsTag(headingMarkers - 1, match.Index, link, text) { Anchor = SectionAnchor(text) });
                 string html = $"""<div class="tw-heading tw-heading-{depth}" id="{link}"><a href="#{link}">{text}</a></div>""";
                 return new TwPluginResult(html);
             }
@@ -93,6 +96,19 @@ namespace TightWiki.Plugin.Default
             {
                 Instructions = [TwResultInstruction.Skip]
             };
+        }
+
+        /// <summary>
+        /// The HTML id of the heading with the given text, which is also what a link to that section points to.
+        /// Markup and capitalization are ignored, so [[#wi-fi]] finds the heading "== **Wi-Fi**".
+        /// </summary>
+        private static string SectionAnchor(string headingText)
+        {
+            //A link in a heading counts as the text it shows.
+            var text = Regex.Replace(headingText, @"\[\[([^\],]*,\s*)?""?([^\],""]*)""?[^\]]*\]\]", "$2");
+            text = Regex.Replace(text, @"<[^>]*>|Tw\|[^|]*\|wT|//|__|::", " ");
+
+            return "h-" + TwNavigation.Clean(text).Replace('/', '_').Trim('_');
         }
 
         /// <summary>
@@ -305,6 +321,39 @@ namespace TightWiki.Plugin.Default
                 throw new Exception($"Invalid internal link syntax: \"{match}\".");
             }
 
+            //"#Section" links to a heading of this page, "Page#Section" to a heading of another page.
+            var fragment = string.Empty;
+            int hashIndex = pageName.IndexOf('#');
+            if (hashIndex >= 0)
+            {
+                var section = pageName.Substring(hashIndex + 1).Trim();
+                if (section.Length == 0)
+                {
+                    throw new Exception($"Invalid internal link syntax: \"{match.Value}\", the section name is missing.");
+                }
+
+                fragment = "#" + SectionAnchor(section);
+                pageName = pageName.Substring(0, hashIndex).Trim();
+
+                if (args.Count == 1)
+                {
+                    text = pageName.Length == 0 ? section : GetPageNamePart(pageName);
+                }
+
+                if (pageName.Length == 0)
+                {
+                    if (image != null)
+                    {
+                        throw new Exception($"Invalid internal link syntax: \"{match.Value}\", a link to a section of this page cannot be an image.");
+                    }
+
+                    return new TwPluginResult($"<a href=\"{fragment}\"{hrefArgs}>{text}</a>")
+                    {
+                        Instructions = [TwResultInstruction.DisallowNestedProcessing]
+                    };
+                }
+            }
+
             //This has to be checked before the colons are trimmed off of the page name.
             bool isExplicitRootNamespace = pageName.Trim().StartsWith("::");
 
@@ -425,17 +474,17 @@ namespace TightWiki.Plugin.Default
                         || image.StartsWith("https://", StringComparison.InvariantCultureIgnoreCase))
                     {
                         //The image is external.
-                        href = $"<a href=\"{state.Engine.WikiConfiguration.BasePath}/{page.Navigation}\"{hrefArgs}><img src=\"{image}\" /></a>";
+                        href = $"<a href=\"{state.Engine.WikiConfiguration.BasePath}/{page.Navigation}{fragment}\"{hrefArgs}><img src=\"{image}\" /></a>";
                     }
                     else if (image.Contains('/'))
                     {
                         //The image is located on another page.
-                        href = $"<a href=\"{state.Engine.WikiConfiguration.BasePath}/{page.Navigation}\"{hrefArgs}><img src=\"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{image}?Scale={imageScale}\" /></a>";
+                        href = $"<a href=\"{state.Engine.WikiConfiguration.BasePath}/{page.Navigation}{fragment}\"{hrefArgs}><img src=\"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{image}?Scale={imageScale}\" /></a>";
                     }
                     else if (state.Page != null)
                     {
                         //The image is located on this page.
-                        href = $"<a href=\"{state.Engine.WikiConfiguration.BasePath}/{page.Navigation}\"{hrefArgs}><img src=\"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{state.Page.Navigation}/{image}?Scale={imageScale}\" /></a>";
+                        href = $"<a href=\"{state.Engine.WikiConfiguration.BasePath}/{page.Navigation}{fragment}\"{hrefArgs}><img src=\"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{state.Page.Navigation}/{image}?Scale={imageScale}\" /></a>";
                     }
                     else
                     {
@@ -445,7 +494,7 @@ namespace TightWiki.Plugin.Default
                 else
                 {
                     //Just a plain ol' internal page link.
-                    href = $"<a href=\"{state.Engine.WikiConfiguration.BasePath}/{page.Navigation}\"{hrefArgs}>{text}</a>";
+                    href = $"<a href=\"{state.Engine.WikiConfiguration.BasePath}/{page.Navigation}{fragment}\"{hrefArgs}>{text}</a>";
                 }
 
                 return new TwPluginResult(href)

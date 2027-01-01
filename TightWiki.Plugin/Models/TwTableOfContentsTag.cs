@@ -17,6 +17,12 @@
         public string HrefTag { get; set; }
 
         /// <summary>
+        /// The id that the heading should have, made from its text. When set, <see cref="HrefTag"/> is replaced with it,
+        /// numbered when more than one heading has the same anchor.
+        /// </summary>
+        public string? Anchor { get; set; }
+
+        /// <summary>
         /// The display text of this table of contents entry, derived from the heading content.
         /// </summary>
         public string Text { get; set; }
