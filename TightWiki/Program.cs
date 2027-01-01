@@ -255,7 +255,13 @@ namespace TightWiki
             builder.Services.AddControllersWithViews();
 
             //Whether /mcp is available and who may call it is decided per request, see MapMcp below.
-            builder.Services.AddMcpServer()
+            //The instructions are sent to the client when it connects, which it puts in front of the model.
+            builder.Services.AddMcpServer(options => options.ServerInstructions =
+                    $"""
+                    This server gives access to the wiki "{wikiConfigurationManager.WikiConfiguration.Name}", which runs on TightWiki.
+                    TightWiki uses its own markup language, not Markdown, so read get_wiki_syntax_help before creating or editing a page.
+                    After saving a page, fix any errors that are returned.
+                    """)
                 .WithHttpTransport(options => options.Stateless = true)
                 .WithTools<TwMcpReadTools>()
                 .WithTools<TwMcpWriteTools>();

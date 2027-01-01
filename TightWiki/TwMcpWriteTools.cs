@@ -25,7 +25,7 @@ namespace TightWiki
             TwConfiguration wikiConfiguration,
             ITwDatabaseManager databaseManager)
     {
-        [McpServerTool(Name = "create_page"), Description("Creates a wiki page. A change summary is required. Use get_wiki_syntax_help for the markup syntax.")]
+        [McpServerTool(Name = "create_page"), Description("Creates a wiki page and returns it with the errors found when rendering it, fix those with update_page. A change summary is required. Use get_wiki_syntax_help for the markup syntax.")]
         public async Task<object> CreatePage(
             [Description("The name of the new page, for example \"Page\" or \"Namespace :: Page\".")] string name,
             [Description("The body of the page, as wiki markup.")] string body,
@@ -43,7 +43,7 @@ namespace TightWiki
             });
         }
 
-        [McpServerTool(Name = "update_page"), Description("Saves a new revision of a wiki page, the body is replaced. A change summary is required. The revision is the one from get_page that the edit is based on, if the page has been changed since, the tool fails. Use get_wiki_syntax_help for the markup syntax.")]
+        [McpServerTool(Name = "update_page"), Description("Saves a new revision of a wiki page, the body is replaced, and returns it with the errors found when rendering it, fix those with another update. A change summary is required. The revision is the one from get_page that the edit is based on, if the page has been changed since, the tool fails. Use get_wiki_syntax_help for the markup syntax.")]
         public async Task<object> UpdatePage(
             [Description("The navigation of the page.")] string navigation,
             [Description("The revision of the page, from get_page, that the new body is based on.")] int revision,
@@ -83,7 +83,9 @@ namespace TightWiki
                 }
 
                 var page = result.Page.EnsureNotNull();
-                return new { name = page.Name, navigation = page.Navigation, revision = page.Revision };
+                //The page is saved even when it has errors, they are returned so that they can be fixed.
+                var errors = (await tightEngine.Transform(localizer, sessionState, page)).Errors;
+                return new { name = page.Name, navigation = page.Navigation, revision = page.Revision, errors };
             }
             catch (Exception ex) when (ex is not McpException)
             {

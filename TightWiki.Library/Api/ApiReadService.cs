@@ -93,6 +93,35 @@ namespace TightWiki.Library.Api
             return content;
         }
 
+        /// <summary>
+        /// Renders the page and returns the errors, which a reader of the markup cannot see.
+        /// </summary>
+        public async Task<ApiPageErrors?> GetPageErrors(string givenCanonical, int? revision)
+        {
+            if (Utility.CountOccurrencesOf(givenCanonical, "::") > 1)
+            {
+                return null;
+            }
+
+            await RequireRead(givenCanonical);
+
+            var page = await PageRepository.GetPageRevisionByNavigation(givenCanonical, revision);
+            if (page == null)
+            {
+                return null;
+            }
+
+            var state = await engine.Transform(localizer, session, page, revision);
+
+            return new ApiPageErrors()
+            {
+                Name = page.Name,
+                Navigation = page.Navigation,
+                Revision = page.Revision,
+                Errors = state.Errors
+            };
+        }
+
         public async Task<ApiPagedList<ApiPageRevision>?> GetPageRevisions(string givenCanonical, int pageNumber)
         {
             if (Utility.CountOccurrencesOf(givenCanonical, "::") > 1)
