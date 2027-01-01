@@ -30,7 +30,8 @@ namespace TightWiki
             [Description("The name of the new page, for example \"Page\" or \"Namespace :: Page\".")] string name,
             [Description("The body of the page, as wiki markup.")] string body,
             [Description("A short summary of what has been changed. Required.")] string changeSummary,
-            [Description("The description of the page.")] string? description = null)
+            [Description("The description of the page.")] string? description = null,
+            [Description("The source hash of the file the page was written from, stored with the saved revision and not shown in the page. A later save without it, also one made in the web UI, leaves the page without a hash, so give it with every save made from the file.")] string? sourceHash = null)
         {
             return await Save(async service =>
             {
@@ -39,7 +40,7 @@ namespace TightWiki
                     throw new McpException(Localize("The page name is required."));
                 }
 
-                return await service.CreatePage(name, body, description, changeSummary);
+                return await service.CreatePage(name, body, description, changeSummary, sourceHash);
             });
         }
 
@@ -49,16 +50,55 @@ namespace TightWiki
             [Description("The revision of the page, from get_page, that the new body is based on.")] int revision,
             [Description("The new body of the page, as wiki markup.")] string body,
             [Description("A short summary of what has been changed. Required.")] string changeSummary,
-            [Description("The new description of the page, kept when omitted.")] string? description = null)
+            [Description("The new description of the page, kept when omitted.")] string? description = null,
+            [Description("The source hash of the file the page was written from, stored with the saved revision and not shown in the page. A later save without it, also one made in the web UI, leaves the page without a hash, so give it with every save made from the file.")] string? sourceHash = null)
         {
-            return await Save(service => service.UpdatePage(navigation, revision, body, description, changeSummary));
+            return await Save(service => service.UpdatePage(navigation, revision, body, description, changeSummary, sourceHash));
+        }
+
+        [McpServerTool(Name = "edit_page"), Description("Saves a new revision of a wiki page by replacing parts of its body, the rest is not touched. Prefer it to update_page for changes to an existing page. The edits are applied in order, if one cannot be applied then nothing is saved. Returns the page with the errors found when rendering it. The revision is the one from get_page that the edits are based on.")]
+        public async Task<object> EditPage(
+            [Description("The navigation of the page.")] string navigation,
+            [Description("The revision of the page, from get_page, that the edits are based on.")] int revision,
+            [Description("The replacements to make. Each oldText must occur exactly once in the body.")] List<ApiPageEdit> edits,
+            [Description("A short summary of what has been changed. Required.")] string changeSummary,
+            [Description("The source hash of the file the page was written from, stored with the saved revision and not shown in the page. A later save without it, also one made in the web UI, leaves the page without a hash, so give it with every save made from the file.")] string? sourceHash = null)
+        {
+            return await Save(service => service.EditPage(navigation, revision, edits, changeSummary, sourceHash));
+        }
+
+        [McpServerTool(Name = "set_source_hashes"), Description("Sets the source hash of pages that are already up to date with their source, without changing them or saving revisions. Each page is set on its own, the result tells which ones failed.")]
+        public async Task<object> SetSourceHashes(
+            [Description("The pages and their source hashes.")] List<ApiSourceHash> pages)
+        {
+            var service = await CreateWriteService();
+
+            try
+            {
+                var results = new List<object>();
+
+                foreach (var item in pages)
+                {
+                    var result = await service.SetSourceHash(item.Navigation, item.Revision, item.SourceHash);
+                    var error = result == null ? Localize("Not found.")
+                        : result.Error == PageSaveError.None ? null : SaveErrorMessage(result);
+
+                    results.Add(new { navigation = item.Navigation, saved = error == null, error });
+                }
+
+                return results;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Error in TwMcpWriteTools while writing");
+                throw;
+            }
         }
 
         /// <summary>
-        /// Runs the save for the user of the request and maps the outcome: the saved page is returned, null is "not found"
-        /// and a failed save is thrown as the error of the tool. The SDK reports the thrown exception as a tool error.
+        /// The write service for the user of the request, fails when writing is not enabled or there is no API token.
         /// </summary>
-        private async Task<object> Save(Func<ApiWriteService, Task<PageSaveResult?>> save)
+        private async Task<ApiWriteService> CreateWriteService()
         {
             if (!wikiConfiguration.AllowApiWrites)
             {
@@ -72,9 +112,21 @@ namespace TightWiki
                 throw new McpException(Localize("An API token is required to write."));
             }
 
+            return new ApiWriteService(sessionState, tightEngine, localizer, ApiWriteService.McpSource);
+        }
+
+        /// <summary>
+        /// Runs the save for the user of the request and maps the outcome: the saved page is returned, null is "not found"
+        /// and a failed save is thrown as the error of the tool. The SDK reports the thrown exception as a tool error.
+        /// </summary>
+        private async Task<object> Save(Func<ApiWriteService, Task<PageSaveResult?>> save)
+        {
+            var service = await CreateWriteService();
+            var sessionState = service.Session;
+
             try
             {
-                var result = await save(new ApiWriteService(sessionState, tightEngine, localizer, ApiWriteService.McpSource))
+                var result = await save(service)
                     ?? throw new McpException(Localize("Not found."));
 
                 if (result.Error != PageSaveError.None)
@@ -117,6 +169,16 @@ namespace TightWiki
                     return Localize("The page name you entered already exists.");
                 case PageSaveError.RevisionConflict:
                     return Localize("The page was changed since the revision you based the edit on. The current revision is {0}.", result.Page.EnsureNotNull().Revision);
+                case PageSaveError.NoEdits:
+                    return Localize("At least one edit is required.");
+                case PageSaveError.EditIncomplete:
+                    return Localize("Edit {0}: both oldText and newText are required, and oldText cannot be empty.", result.FailedEdit);
+                case PageSaveError.EditTextNotFound:
+                    return Localize("Edit {0}: oldText was not found in the page. Nothing was saved.", result.FailedEdit);
+                case PageSaveError.EditTextNotUnique:
+                    return Localize("Edit {0}: oldText occurs more than once in the page, include more of the text around it. Nothing was saved.", result.FailedEdit);
+                case PageSaveError.SourceHashInvalid:
+                    return Localize("The source hash is required and cannot be longer than {0} characters.", ApiWriteService.MaximumSourceHashLength);
                 default:
                     return Localize("The request failed.");
             }
