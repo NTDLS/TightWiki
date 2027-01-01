@@ -13,5 +13,7 @@ namespace TightWiki.Library.Api
         public string ModifiedByUserName { get; set; } = string.Empty;
         public DateTime ModifiedDate { get; set; }
         public string Body { get; set; } = string.Empty;
+        /// <summary>The source hash of the revision, null when it has none.</summary>
+        public string? SourceHash { get; set; }
     }
 }

@@ -77,7 +77,8 @@ namespace TightWiki.Library.Api
                 Revision = page.Revision,
                 MostCurrentRevision = page.MostCurrentRevision,
                 ModifiedByUserName = page.ModifiedByUserName,
-                ModifiedDate = AsUtc(page.ModifiedDate)
+                ModifiedDate = AsUtc(page.ModifiedDate),
+                SourceHash = page.SourceHash
             };
 
             if (format == ApiPageFormat.Markup)
@@ -195,11 +196,19 @@ namespace TightWiki.Library.Api
             return readableNamespaces;
         }
 
-        public async Task<List<ApiPageSummary>> GetNamespacePages(string namespaceName)
+        public async Task<List<ApiNamespacePage>> GetNamespacePages(string namespaceName)
         {
             var pages = await PageRepository.GetPageInfoByNamespaces([namespaceName]);
             var readablePages = await GetReadablePages(pages);
-            return ToSummaries(readablePages.OrderBy(o => o.Name));
+
+            return readablePages.OrderBy(o => o.Name).Select(o => new ApiNamespacePage()
+            {
+                Name = o.Name,
+                Navigation = o.Navigation,
+                Description = o.Description,
+                Revision = o.Revision,
+                SourceHash = o.SourceHash
+            }).ToList();
         }
 
         public async Task<List<ApiPageSummary>> GetTagPages(string tag)
