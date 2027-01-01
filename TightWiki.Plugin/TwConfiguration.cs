@@ -176,6 +176,11 @@ namespace TightWiki.Plugin
         public bool IncludeSearchOnNavbar { get; set; }
 
         /// <summary>
+        /// Indicates whether the search page leaves out the pages of the wiki help namespace.
+        /// </summary>
+        public bool ExcludeWikiHelpFromSearch { get; set; }
+
+        /// <summary>
         /// The number of seconds rendered pages are cached before being re-processed.
         /// </summary>
         public int PageCacheSeconds { get; set; }

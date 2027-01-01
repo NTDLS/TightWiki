@@ -232,6 +232,7 @@
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.44.0\^000^Config^LeaderboardVisibilityConfigurationEntry.sql" />
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.44.0\^001^Pages^ContributionIndexes.sql" />
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.45.0\^000^Config^BrandImageConfigurationEntries.sql" />
+		<EmbeddedResource Include="Scripts\Initialization\Versions\2.45.0\^001^Config^SearchHelpExclusionConfigurationEntry.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionSummaryByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionsByNamespaceByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionLeaderboardPaged.sql" />

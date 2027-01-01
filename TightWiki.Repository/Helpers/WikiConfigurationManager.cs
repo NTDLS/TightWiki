@@ -70,6 +70,7 @@ namespace TightWiki.Repository.Helpers
             WikiConfiguration.RequireChangeSummaryWhenEditing = functionalityConfig.Value<bool>("Require Change Summary when Editing");
             WikiConfiguration.ShowLastModifiedOnPageFooter = functionalityConfig.Value<bool>("Show Last Modified on Page Footer");
             WikiConfiguration.IncludeSearchOnNavbar = searchConfig.Value<bool>("Include Search on Navbar");
+            WikiConfiguration.ExcludeWikiHelpFromSearch = searchConfig.Value("Exclude Wiki Help from Search", false);
             WikiConfiguration.HTMLHeader = htmlConfig?.Value<string>("Header") ?? string.Empty;
             WikiConfiguration.HTMLFooter = htmlConfig?.Value<string>("Footer") ?? string.Empty;
             WikiConfiguration.HTMLPreHeader = htmlConfig?.Value<string>("Pre-Header") ?? string.Empty;
