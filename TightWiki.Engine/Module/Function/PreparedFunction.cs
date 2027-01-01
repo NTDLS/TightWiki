@@ -113,65 +113,51 @@ namespace TightWiki.Engine.Module.Function
                 }
             }
 
-            if (givenArgIndex < parsedFunction.Arguments.Count)
+            //Any arguments that are left were passed by name, and can be given in any order.
+            var namedArguments = new Dictionary<string, string>(StringComparer.InvariantCultureIgnoreCase);
+
+            for (; givenArgIndex < parsedFunction.Arguments.Count; givenArgIndex++)
             {
-                //We still have arguments left to process, this can only mean that they were passed by name, so we need to process them as such.
-                for (; descriptorArgIndex < descriptor.Parameters.Count && givenArgIndex < parsedFunction.Arguments.Count;)
+                if (TryGetArgPassedByName(parsedFunction.Arguments[givenArgIndex], out var name, out var value))
                 {
-                    var param = descriptor.Parameters[descriptorArgIndex];
-
-                    if (TryGetArgPassedByName(parsedFunction.Arguments[givenArgIndex], out var name, out var value))
+                    var namedIndex = descriptor.Parameters.FindIndex(o => string.Equals(o.Name, name, StringComparison.InvariantCultureIgnoreCase));
+                    if (namedIndex < 0)
                     {
-                        if (!descriptor.Parameters.Any(o => string.Equals(o.Name, name, StringComparison.InvariantCultureIgnoreCase)))
-                            throw new Exception($"Function [{descriptor.Method.Name}] does not have a parameter named [{name}].");
-
-                        if (string.Equals(name, param.Name, StringComparison.InvariantCultureIgnoreCase))
-                        {
-                            //We have a named parameter and we are currently processing the correct
-                            //  parameter in the function, so we can add it to the parameters list.
-                            preparedFunction.Parameters.Add(new NamedParameter(param.Name.EnsureNotNull(), preparedFunction.ConvertArgumentValue(param, value)));
-                            givenArgIndex++;
-                            descriptorArgIndex++;
-                            continue;
-                        }
-                        else
-                        {
-                            //We have a named parameter but it does not match the current parameter for the function,
-                            //so we need to check if the current function's parameter has a default value. If it does, we can
-                            //add it to the parameters list and move on to the next parameter for the function.
-                            //If it does not, we need to throw an error because we cannot skip required parameters for the function.
-
-                            if (param.HasDefaultValue)
-                            {
-                                preparedFunction.Parameters.Add(new NamedParameter(param.Name.EnsureNotNull(), param.DefaultValue));
-                                descriptorArgIndex++;
-                                continue;
-                            }
-                            else
-                            {
-                                throw new Exception($"Function [{descriptor.Method.Name}], the required argument [{param.Name}] was not supplied.");
-                            }
-                        }
-
-                        //This argument was passed by name, so we now require all subsequent arguments to also be passed by name.
+                        throw new Exception($"Function [{descriptor.Method.Name}] does not have a parameter named [{name}].");
                     }
-                    else
+                    if (namedIndex < descriptorArgIndex || !namedArguments.TryAdd(name, value))
                     {
-                        throw new Exception($"Function [{descriptor.Method.Name}], the argument [{parsedFunction.Arguments[givenArgIndex]}] must be passed by name because it follows a named argument.");
+                        throw new Exception($"Function [{descriptor.Method.Name}], the argument [{name}] was supplied more than once.");
                     }
+                }
+                else if (namedArguments.Count > 0)
+                {
+                    throw new Exception($"Function [{descriptor.Method.Name}], the argument [{parsedFunction.Arguments[givenArgIndex]}] must be passed by name because it follows a named argument.");
                 }
             }
 
-            //Add the remaining parameters that were not supplied by the caller, if they have default values.
-            for (; descriptorArgIndex < descriptor.Parameters.Count;)
+            //Add the remaining parameters, taking the value passed by name or else the default value.
+            for (; descriptorArgIndex < descriptor.Parameters.Count; descriptorArgIndex++)
             {
                 var param = descriptor.Parameters[descriptorArgIndex];
 
-                if (param.HasDefaultValue)
+                if (namedArguments.TryGetValue(param.Name.EnsureNotNull(), out var value))
+                {
+                    var converted = preparedFunction.ConvertArgumentValue(param, value);
+
+                    if (param.ParameterType.IsArray)
+                    {
+                        //An infinite parameter that is passed by name takes a single value.
+                        var typedArray = Array.CreateInstance(param.ParameterType.GetElementType().EnsureNotNull(), 1);
+                        typedArray.SetValue(converted, 0);
+                        converted = typedArray;
+                    }
+
+                    preparedFunction.Parameters.Add(new NamedParameter(param.Name.EnsureNotNull(), converted));
+                }
+                else if (param.HasDefaultValue)
                 {
                     preparedFunction.Parameters.Add(new NamedParameter(param.Name.EnsureNotNull(), param.DefaultValue));
-                    descriptorArgIndex++;
-                    continue;
                 }
                 else
                 {
