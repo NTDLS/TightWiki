@@ -1482,6 +1482,46 @@ namespace TightWiki.Repository
             await PagesFactory.ExecuteAsync("DetachPageRevisionAttachment.sql", param);
         }
 
+        public async Task<TwRenameAttachmentResult> RenamePageAttachment(string pageNavigation, string fileNavigation, string newName)
+        {
+            var pageFileId = await PagesFactory.QuerySingleOrDefaultAsync<int?>("GetPageFileIdByPageNavigationAndFileNavigation.sql",
+                new { PageNavigation = pageNavigation, FileNavigation = fileNavigation });
+            if (pageFileId == null)
+            {
+                return TwRenameAttachmentResult.NotFound;
+            }
+
+            var changes = await PagesFactory.ExecuteScalarAsync<int>("RenamePageFile.sql",
+                new { PageFileId = pageFileId, Name = newName, NewNavigation = TwNavigation.Clean(newName) });
+            if (changes == 0)
+            {
+                return TwRenameAttachmentResult.NameInUse;
+            }
+
+            //Pages (this one and any that link to its files) and resized images are cached under the old name.
+            MemCache.ClearCategory(MemCache.Category.Page);
+
+            return TwRenameAttachmentResult.Renamed;
+        }
+
+        public async Task<bool> SetPageAttachmentCaption(string pageNavigation, string fileNavigation, string? caption)
+        {
+            var pageFileId = await PagesFactory.QuerySingleOrDefaultAsync<int?>("GetPageFileIdByPageNavigationAndFileNavigation.sql",
+                new { PageNavigation = pageNavigation, FileNavigation = fileNavigation });
+            if (pageFileId == null)
+            {
+                return false;
+            }
+
+            await PagesFactory.ExecuteAsync("SetPageFileCaption.sql",
+                new { PageFileId = pageFileId, Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim() });
+
+            //This page and any that show its images are cached with the old caption.
+            MemCache.ClearCategory(MemCache.Category.Page);
+
+            return true;
+        }
+
         public async Task<List<TwPageAttachmentSummary>> GetAllPageAttachmentsPaged(int pageNumber,
             string? orderBy = null, string? orderByDirection = null, string? searchString = null, int status = 0)
         {

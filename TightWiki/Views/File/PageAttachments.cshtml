@@ -33,6 +33,68 @@
         });
     }
 
+    //Renaming and captioning both swap the file's row for a text box.
+    function startEdit(button, formClass) {
+        const item = button.closest('.list-group-item');
+        const form = item.querySelector('.' + formClass);
+        item.querySelector('.file-row').classList.add('d-none');
+        form.classList.remove('d-none');
+
+        const input = form.querySelector('input');
+        input.value = input.defaultValue;
+        input.focus();
+
+        //A file name is selected without its extension, which can not be changed.
+        const dot = formClass === 'rename-form' ? input.value.lastIndexOf('.') : -1;
+        input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
+    }
+
+    function cancelEdit(element) {
+        const item = element.closest('.list-group-item');
+        item.querySelectorAll('.edit-form').forEach(form => form.classList.add('d-none'));
+        item.querySelectorAll('.edit-error').forEach(error => error.textContent = '');
+        item.querySelector('.file-row').classList.remove('d-none');
+    }
+
+    //The attachment list is inside the page editor, so Enter and Escape must not reach the editor's own form.
+    function editKey(event, input) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            saveEdit(input);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            cancelEdit(input);
+        }
+    }
+
+    function saveEdit(element) {
+        const form = element.closest('.edit-form');
+        const input = form.querySelector('input');
+        const renaming = form.classList.contains('rename-form');
+        const pageNavigation = @Json.Serialize(Model.PageNavigation);
+
+        if (input.value.trim() === input.defaultValue) {
+            cancelEdit(element);
+            return;
+        }
+
+        $.ajax({
+            type: 'POST',
+            url: (renaming ? @Json.Serialize($"{WikiConfiguration.BasePath}/File/Rename/") : @Json.Serialize($"{WikiConfiguration.BasePath}/File/Caption/"))
+                + encodeURIComponent(pageNavigation) + '/' + encodeURIComponent(input.dataset.file),
+            contentType: 'application/json',
+            data: JSON.stringify(renaming ? { name: input.value } : { caption: input.value }),
+            success: function () {
+                $("#uploadedFiles").load(@Json.Serialize($"{WikiConfiguration.BasePath}/File/PageAttachments/") + encodeURIComponent(pageNavigation));
+            },
+            error: function (response) {
+                form.querySelector('.edit-error').textContent = response.responseJSON?.message
+                    ?? @Json.Serialize(Localize("The change could not be saved."));
+            }
+        });
+    }
+
     function copyToClipboard(fileName, contentType, element) {
         //The editor loads attachment-uploader.js, which chooses ##Image, ##Video, ##Audio or ##File from the file's type.
         copyText(TwAttachmentUploader.tagFor(fileName, contentType), @Json.Serialize(Localize("Tag Copied")), element);
@@ -68,10 +130,15 @@
 
 @foreach (var x in Model.Files)
 {
-    <div class="list-group-item d-flex justify-content-between align-items-center">
+    <div class="list-group-item">
+    <div class="file-row d-flex justify-content-between align-items-center">
         <div class="ms-1 mb-1">
             <a href="@WikiConfiguration.BasePath/File/Binary/@x.PageNavigation/@x.FileNavigation" target="_blank">@x.Name</a> <span class="file-meta">(@x.FriendlySize)</span>
             <a href="@WikiConfiguration.BasePath/File/Revisions/@x.PageNavigation/@x.FileNavigation" target="_blank">@x.FileRevision @Localize("revisions")</a>
+            @if (!string.IsNullOrWhiteSpace(x.Caption))
+            {
+                <div class="small text-muted">@x.Caption</div>
+            }
         </div>
         <div class="d-inline-flex gap-1 flex-shrink-0 text-nowrap">
             <div class="btn-group" role="group" aria-label="@Localize("Copy")">
@@ -85,10 +152,33 @@
                     <i class="bi bi-clipboard me-1"></i>@Localize("Copy Name")
                 </button>
             </div>
+            @if (await sessionState.HoldsPermission(TwPermission.Edit))
+            {
+                <button type="button" class="btn btn-thin btn-secondary" onclick="startEdit(this, 'rename-form')">@Localize("Rename")</button>
+                <button type="button" class="btn btn-thin btn-secondary" onclick="startEdit(this, 'caption-form')">@Localize("Caption")</button>
+            }
             @if (await sessionState.HoldsPermission(TwPermission.Delete))
             {
                 <button type="button" class="btn btn-thin btn-danger" data-file="@x.FileNavigation" onclick="detachFile(this.dataset.file)">@Localize("Detach")</button>
             }
         </div>
+    </div>
+    <div class="edit-form rename-form d-none">
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control" value="@x.Name" data-file="@x.FileNavigation" aria-label="@Localize("New file name")" onkeydown="editKey(event, this)" />
+            <button type="button" class="btn btn-primary" onclick="saveEdit(this)">@Localize("Save")</button>
+            <button type="button" class="btn btn-secondary" onclick="cancelEdit(this)">@Localize("Cancel")</button>
+        </div>
+        <div class="small text-muted mt-1">@Localize("Pages that show this file by its old name will need to be updated.")</div>
+        <div class="edit-error small text-danger"></div>
+    </div>
+    <div class="edit-form caption-form d-none">
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control" value="@x.Caption" maxlength="500" data-file="@x.FileNavigation" placeholder="@Localize("Caption for {0}", x.Name)" aria-label="@Localize("Caption for {0}", x.Name)" onkeydown="editKey(event, this)" />
+            <button type="button" class="btn btn-primary" onclick="saveEdit(this)">@Localize("Save")</button>
+            <button type="button" class="btn btn-secondary" onclick="cancelEdit(this)">@Localize("Cancel")</button>
+        </div>
+        <div class="edit-error small text-danger"></div>
+    </div>
     </div>
 }

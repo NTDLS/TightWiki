@@ -45,6 +45,208 @@ namespace TightWiki.Tests.Unit
         }
 
         [Fact]
+        public async Task AttachmentGalleryShowsOnlyImagesThatMatchTheMasks()
+        {
+            var pageName = await CreatePageWithAttachments(("Screenshot 1.png", "image/png"), ("screenshot-2.JPG", "image/jpeg"),
+                ("photo.png", "image/png"), ("Screenshot notes.txt", "text/plain"));
+            var navigation = TwNavigation.Clean(pageName);
+
+            var all = await fixture.WikiTransform(pageName, "##AttachmentGallery()");
+            Assert.Empty(all.Errors);
+            Assert.Equal(3, all.HtmlResult.Split("<figure").Length - 1);
+            Assert.DoesNotContain("notes", all.HtmlResult);
+
+            var masked = await fixture.WikiTransform(pageName, "##AttachmentGallery(\"Screenshot*\", :showNames=false)");
+            Assert.Empty(masked.Errors);
+            Assert.Equal(2, masked.HtmlResult.Split("<figure").Length - 1);
+            Assert.Contains($"<a href=\"/Page/Image/{navigation}/screenshot_1_png", masked.HtmlResult);
+            Assert.DoesNotContain("photo", masked.HtmlResult);
+            Assert.DoesNotContain("<figcaption>", masked.HtmlResult);
+
+            var several = await fixture.WikiTransform(pageName, "##AttachmentGallery(photo.???, *.jpg)");
+            Assert.Equal(2, several.HtmlResult.Split("<figure").Length - 1);
+
+            var none = await fixture.WikiTransform(pageName, "##AttachmentGallery(Missing*)");
+            Assert.Empty(none.Errors);
+            Assert.Contains("No images found.", none.HtmlResult);
+        }
+
+        [Fact]
+        public async Task AttachmentCarouselShowsOnlyImagesThatMatchTheMasks()
+        {
+            var pageName = await CreatePageWithAttachments(("Screenshot 1.png", "image/png"), ("screenshot-2.JPG", "image/jpeg"),
+                ("photo.png", "image/png"), ("Screenshot notes.txt", "text/plain"));
+            var navigation = TwNavigation.Clean(pageName);
+
+            var all = await fixture.WikiTransform(pageName, "##AttachmentCarousel()");
+            Assert.Empty(all.Errors);
+            Assert.Equal(3, all.HtmlResult.Split("class=\"carousel-item").Length - 1);
+            Assert.DoesNotContain("notes", all.HtmlResult);
+
+            var masked = await fixture.WikiTransform(pageName, "##AttachmentCarousel(\"Screenshot*\", :showNames=false)");
+            Assert.Empty(masked.Errors);
+            Assert.Equal(2, masked.HtmlResult.Split("class=\"carousel-item").Length - 1);
+            Assert.Contains($"<a href=\"/Page/Image/{navigation}/screenshot_1_png", masked.HtmlResult);
+            Assert.DoesNotContain("photo", masked.HtmlResult);
+            Assert.DoesNotContain("tw-carousel-name", masked.HtmlResult);
+            Assert.Equal(2, masked.HtmlResult.Split("data-bs-slide-to=").Length - 1);
+
+            var several = await fixture.WikiTransform(pageName, "##AttachmentCarousel(photo.???, *.jpg)");
+            Assert.Equal(2, several.HtmlResult.Split("class=\"carousel-item").Length - 1);
+
+            var none = await fixture.WikiTransform(pageName, "##AttachmentCarousel(Missing*)");
+            Assert.Empty(none.Errors);
+            Assert.Contains("No images found.", none.HtmlResult);
+        }
+
+        [Fact]
+        public async Task CaptionsAreShownInsteadOfFileNames()
+        {
+            var pageName = await CreatePageWithAttachments(("one.png", "image/png"), ("two.png", "image/png"));
+            var navigation = TwNavigation.Clean(pageName);
+            var repository = fixture.Artifacts.DatabaseManager.PageRepository;
+
+            Assert.True(await repository.SetPageAttachmentCaption(navigation, "one_png", "  The <first> one  "));
+            Assert.False(await repository.SetPageAttachmentCaption(navigation, "missing_png", "Nothing"));
+
+            foreach (var function in new[] { "AttachmentGallery", "AttachmentCarousel" })
+            {
+                var html = (await fixture.WikiTransform(pageName, $"##{function}()")).HtmlResult;
+                Assert.Contains("The &lt;first&gt; one", html);
+                Assert.Contains("two.png", html);
+                Assert.DoesNotContain(">one.png<", html);
+            }
+
+            //An empty caption removes it.
+            Assert.True(await repository.SetPageAttachmentCaption(navigation, "one_png", " "));
+            Assert.Contains(">one.png<", (await fixture.WikiTransform(pageName, "##AttachmentGallery()")).HtmlResult);
+        }
+
+        [Theory]
+        [InlineData("https://www.youtube.com/watch?v=ab__cd--EfG", "https://www.youtube-nocookie.com/embed/ab__cd--EfG")]
+        [InlineData("https://youtu.be/dQw4w9WgXcQ?t=90s", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90")]
+        [InlineData("youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")]
+        [InlineData("https://vimeo.com/76979871", "https://player.vimeo.com/video/76979871")]
+        [InlineData("https://vimeo.com/76979871/8272103f6e", "https://player.vimeo.com/video/76979871?h=8272103f6e")]
+        public async Task YouTubeAndVimeoLinksAreEmbedded(string link, string player)
+        {
+            var result = await fixture.WikiTransform("Media Embed Test", $"##Video({link})");
+
+            Assert.Empty(result.Errors);
+            Assert.Contains($"<iframe src=\"{player}\"", result.HtmlResult);
+        }
+
+        [Fact]
+        public async Task EmbeddedVideoOptionsBecomePlayerParameters()
+        {
+            var html = (await fixture.WikiTransform("Media Embed Test",
+                "##Video(https://youtu.be/dQw4w9WgXcQ, :width=640, :loop=true, :autoplay=true)")).HtmlResult;
+
+            Assert.Contains("style=\"max-width: 640px\"", html);
+            Assert.Contains("embed/dQw4w9WgXcQ?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=dQw4w9WgXcQ\"", html);
+        }
+
+        [Theory]
+        [InlineData("https://example.com/watch?v=dQw4w9WgXcQ")]
+        [InlineData("https://youtube.com.example.com/watch?v=dQw4w9WgXcQ")]
+        [InlineData("https://www.youtube.com/watch?v=bad\"id")]
+        public async Task OtherLinksAreNotEmbedded(string link)
+        {
+            var result = await fixture.WikiTransform("Media Embed Test", $"##Video({link})");
+
+            Assert.DoesNotContain("<iframe", result.HtmlResult);
+        }
+
+        [Theory]
+        [InlineData("Gallery", "class=\"tw-gallery-item\"")]
+        [InlineData("Carousel", "class=\"carousel-item")]
+        public async Task ScopeFunctionsShowTheNamedImagesInOrder(string function, string itemMarker)
+        {
+            var other = await CreatePageWithAttachments(("far.png", "image/png"));
+            var pageName = await CreatePageWithAttachments(("b__two__.png", "image/png"), ("a one.png", "image/png"), ("unused.png", "image/png"));
+            var navigation = TwNavigation.Clean(pageName);
+            await fixture.Artifacts.DatabaseManager.PageRepository.SetPageAttachmentCaption(TwNavigation.Clean(other), "far_png", "Far away");
+
+            var result = await fixture.WikiTransform(pageName, $"{{{{{function}\r\n#{{b__two__.png}}#\r\n\r\n  \"a one.png\"\r\n{other}/far.png\r\n}}}}");
+
+            Assert.Empty(result.Errors);
+            var html = result.HtmlResult;
+            Assert.Equal(3, html.Split(itemMarker).Length - 1);
+            Assert.DoesNotContain("unused", html);
+            Assert.Contains("b__two__.png", html);
+            Assert.Contains("Far away", html);
+            Assert.True(html.IndexOf($"/Page/Image/{navigation}/b__two___png") < html.IndexOf($"/Page/Image/{navigation}/a_one_png"));
+            Assert.True(html.IndexOf($"/Page/Image/{navigation}/a_one_png") < html.IndexOf($"/Page/Image/{TwNavigation.Clean(other)}/far_png"));
+        }
+
+        [Fact]
+        public async Task ScopeFunctionsReportImagesThatDoNotExist()
+        {
+            var pageName = await CreatePageWithAttachments(("real.png", "image/png"), ("notes.txt", "text/plain"));
+
+            var result = await fixture.WikiTransform(pageName, "{{Gallery\r\nreal.png\r\nmissing.png\r\nnotes.txt\r\n}}");
+
+            Assert.Contains(result.Errors, o => o.Contains("missing.png, notes.txt"));
+        }
+
+        [Theory]
+        [InlineData("Gallery")]
+        [InlineData("Carousel")]
+        public async Task ScopeFunctionsInCodeBlocksAreShownNotRun(string function)
+        {
+            var result = await fixture.WikiTransform("Media Code Test", $"{{{{Code(wiki)\r\n{{{{{function}\r\nimage1.png\r\n}}}}\r\n}}}}");
+
+            Assert.Empty(result.Errors);
+            Assert.Contains($"{{{{{function}", result.HtmlResult);
+            Assert.Contains("image1.png", result.HtmlResult);
+        }
+
+        [Fact]
+        public async Task CompareLaysTheSecondImageUnderTheFirst()
+        {
+            var pageName = await CreatePageWithAttachments(("old.png", "image/png"), ("new.png", "image/png"));
+
+            var result = await fixture.WikiTransform(pageName, "{{Compare\r\nold.png\r\nnew.png\r\n}}");
+
+            Assert.Empty(result.Errors);
+            Assert.Matches("tw-compare-after\" src=\"[^\"]*/new_png\"", result.HtmlResult);
+            Assert.Matches("tw-compare-before\" src=\"[^\"]*/old_png\"", result.HtmlResult);
+        }
+
+        [Fact]
+        public async Task ScopeFunctionsAcceptOptions()
+        {
+            var pageName = await CreatePageWithAttachments(("real.png", "image/png"));
+
+            var result = await fixture.WikiTransform(pageName, "{{Gallery(:size=300, :showNames=false)\r\nreal.png\r\n}}");
+
+            Assert.Empty(result.Errors);
+            Assert.Contains("--tw-gallery-size: 300px", result.HtmlResult);
+            Assert.DoesNotContain("<figcaption>", result.HtmlResult);
+        }
+
+        [Fact]
+        public async Task RenamingAnAttachmentKeepsItsContentAndRefusesNamesInUse()
+        {
+            var pageName = await CreatePageWithAttachments(("before.png", "image/png"), ("taken.png", "image/png"));
+            var navigation = TwNavigation.Clean(pageName);
+            var repository = fixture.Artifacts.DatabaseManager.PageRepository;
+
+            Assert.Equal(TwRenameAttachmentResult.NameInUse, await repository.RenamePageAttachment(navigation, "before_png", "Taken.png"));
+            Assert.Equal(TwRenameAttachmentResult.NotFound, await repository.RenamePageAttachment(navigation, "missing_png", "new.png"));
+            Assert.Equal(TwRenameAttachmentResult.Renamed, await repository.RenamePageAttachment(navigation, "before_png", "After Rename.png"));
+
+            Assert.Null(await repository.GetPageFileAttachmentInfoByPageNavigationPageRevisionAndFileNavigation(navigation, "before_png"));
+            var renamed = await repository.GetPageFileAttachmentByPageNavigationFileRevisionAndFileNavigation(navigation, "after_rename_png");
+            Assert.NotNull(renamed);
+            Assert.Equal("After Rename.png", renamed.Name);
+            Assert.Equal([1, 2, 3], renamed.Data);
+
+            //Only the case of the name changes, which is not a conflict with itself.
+            Assert.Equal(TwRenameAttachmentResult.Renamed, await repository.RenamePageAttachment(navigation, "after_rename_png", "after rename.png"));
+        }
+
+        [Fact]
         public async Task VideoIsAPlayerThatStreamsTheAttachment()
         {
             var pageName = await CreatePageWithAttachments(("clip.mp4", "video/mp4"), ("still.png", "image/png"));

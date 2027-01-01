@@ -5,8 +5,8 @@ SELECT Id,Name,Namespace,Navigation,Description,Revision,CreatedByUserId,Created
 INSERT INTO [PageRevision](PageId,Name,Namespace,Description,Body,Revision,ChangeSummary,ModifiedByUserId,ModifiedDate,DataHash)
 SELECT PageId,Name,Namespace,Description,Body,Revision,ChangeSummary,ModifiedByUserId,ModifiedDate,DataHash FROM deletedpages_db.[PageRevision] WHERE PageId = @PageId;
 
-INSERT INTO [PageFile](Id,PageId,Name,Navigation,Revision,CreatedDate)
-SELECT Id,PageId,Name,Navigation,Revision,CreatedDate FROM deletedpages_db.[PageFile] WHERE PageId = @PageId;
+INSERT INTO [PageFile](Id,PageId,Name,Navigation,Revision,CreatedDate,Caption)
+SELECT Id,PageId,Name,Navigation,Revision,CreatedDate,Caption FROM deletedpages_db.[PageFile] WHERE PageId = @PageId;
 
 INSERT INTO [PageFileRevision](PageFileId,ContentType,Size,CreatedByUserId,CreatedDate,Data,Revision,DataHash)
 SELECT PageFileId,ContentType,Size,CreatedByUserId,CreatedDate,Data,Revision,DataHash FROM deletedpages_db.PageFileRevision WHERE PageFileId IN (SELECT Id FROM deletedpages_db.[PageFile] WHERE PageId = @PageId);

@@ -1,0 +1,1 @@
+ALTER TABLE PageFile ADD COLUMN Caption TEXT NULL;

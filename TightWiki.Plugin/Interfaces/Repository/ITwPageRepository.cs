@@ -435,6 +435,17 @@ namespace TightWiki.Plugin.Interfaces.Repository
         Task PurgeOrphanedPageAttachment(int pageFileId, int revision);
 
         /// <summary>
+        /// Renames a page attachment, including all of its revisions. Tags that use the old name are not changed.
+        /// </summary>
+        Task<TwRenameAttachmentResult> RenamePageAttachment(string pageNavigation, string fileNavigation, string newName);
+
+        /// <summary>
+        /// Sets the caption of a page attachment, or removes it when the caption is empty.
+        /// </summary>
+        /// <returns>False if the page does not have the attachment.</returns>
+        Task<bool> SetPageAttachmentCaption(string pageNavigation, string fileNavigation, string? caption);
+
+        /// <summary>
         /// Returns a paged list of file attachment info records for the specified page navigation path and revision.
         /// </summary>
         Task<List<TwPageFileAttachmentInfo>> GetPageFilesInfoByPageNavigationAndPageRevisionPaged(string pageNavigation, int pageNumber, int? pageSize = null, int? pageRevision = null);
