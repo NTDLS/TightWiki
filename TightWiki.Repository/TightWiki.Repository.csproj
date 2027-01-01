@@ -3,7 +3,7 @@
 		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
-		<Version>2.45.1</Version>
+		<Version>2.46.0</Version>
 	</PropertyGroup>
 
 	<PropertyGroup Condition="'$(Configuration)'=='Release'">
@@ -24,6 +24,7 @@
 		<None Remove="Scripts\DeletePageStatisticsByPageId.sql" />
 		<None Remove="Scripts\DetachPageRevisionAttachment.sql" />
 		<None Remove="Scripts\RenamePageFile.sql" />
+		<None Remove="Scripts\SetPageFileCaption.sql" />
 		<None Remove="Scripts\GetPageFileIdByPageNavigationAndFileNavigation.sql" />
 		<None Remove="Scripts\DoesEmailAddressExist.sql" />
 		<None Remove="Scripts\DoesProfileAccountExist.sql" />
@@ -235,6 +236,8 @@
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.44.0\^001^Pages^ContributionIndexes.sql" />
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.45.0\^000^Config^BrandImageConfigurationEntries.sql" />
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.45.0\^001^Config^SearchHelpExclusionConfigurationEntry.sql" />
+		<EmbeddedResource Include="Scripts\Initialization\Versions\2.46.0\^000^Pages^AttachmentCaption.sql" />
+		<EmbeddedResource Include="Scripts\Initialization\Versions\2.46.0\^001^DeletedPages^AttachmentCaption.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionSummaryByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionsByNamespaceByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionLeaderboardPaged.sql" />
@@ -308,6 +311,7 @@
 		<EmbeddedResource Include="Scripts\DeletePageStatisticsByPageId.sql" />
 		<EmbeddedResource Include="Scripts\DetachPageRevisionAttachment.sql" />
 		<EmbeddedResource Include="Scripts\RenamePageFile.sql" />
+		<EmbeddedResource Include="Scripts\SetPageFileCaption.sql" />
 		<EmbeddedResource Include="Scripts\GetPageFileIdByPageNavigationAndFileNavigation.sql" />
 		<EmbeddedResource Include="Scripts\DoesEmailAddressExist.sql" />
 		<EmbeddedResource Include="Scripts\DoesProfileAccountExist.sql" />

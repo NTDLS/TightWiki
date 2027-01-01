@@ -77,7 +77,7 @@ namespace TightWiki.Plugin.Default.StandardFunctions
             {
                 var link = $"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{navigation}/{image.FileNavigation}"
                     + (revision != null ? $"/{revision}" : string.Empty);
-                var name = WebUtility.HtmlEncode(image.Name);
+                var name = WebUtility.HtmlEncode(Describe(image));
 
                 //The thumbnails are twice the size of their boxes so they stay sharp on high density screens.
                 html.Append($"<figure class=\"tw-gallery-item\"><a href=\"{WebUtility.HtmlEncode(link)}\" target=\"_blank\" title=\"{name}\">"
@@ -112,7 +112,7 @@ namespace TightWiki.Plugin.Default.StandardFunctions
             {
                 var link = $"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{navigation}/{images[i].FileNavigation}"
                     + (revision != null ? $"/{revision}" : string.Empty);
-                var name = WebUtility.HtmlEncode(images[i].Name);
+                var name = WebUtility.HtmlEncode(Describe(images[i]));
                 var active = i == 0 ? " active" : string.Empty;
 
                 slides.Append($"<div class=\"carousel-item{active}\"><a href=\"{WebUtility.HtmlEncode(link)}\" target=\"_blank\">"
@@ -175,6 +175,12 @@ namespace TightWiki.Plugin.Default.StandardFunctions
 
             return (navigation, revision, images);
         }
+
+        /// <summary>
+        /// The text shown with an image: its caption, or its file name if it has none.
+        /// </summary>
+        private static string Describe(TwPageFileAttachmentInfo image)
+            => string.IsNullOrWhiteSpace(image.Caption) ? image.Name : image.Caption;
 
         private static TwPluginResult NoImages(ITwEngineState state)
         {
@@ -284,10 +290,91 @@ namespace TightWiki.Plugin.Default.StandardFunctions
             "audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave", "audio/webm", "audio/flac", "audio/x-flac"
         };
 
-        [TwStandardFunctionPlugin("Video", "Plays a video that is attached to the page (MP4, MOV, WebM or Ogg). Other formats are shown as a download link.")]
+        /// <summary>
+        /// The address of the player for a link to a YouTube or Vimeo video, or null if the text is not such a link.
+        /// </summary>
+        private static string? EmbeddedPlayerUrl(string link, bool loop, bool muted, bool autoplay)
+        {
+            if (!Uri.TryCreate(link.Contains("://") ? link : $"https://{link}", UriKind.Absolute, out var uri)
+                || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            {
+                return null;
+            }
+
+            var host = uri.Host.ToLowerInvariant();
+            if (host.StartsWith("www.") || host.StartsWith("m."))
+            {
+                host = host.Substring(host.IndexOf('.') + 1);
+            }
+
+            var segments = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var query = uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+                .Select(o => o.Split('=', 2))
+                .GroupBy(o => o[0])
+                .ToDictionary(o => o.Key, o => o.First().Length > 1 ? o.First()[1] : string.Empty);
+
+            var parameters = new List<string>();
+            //Browsers only start playing by themselves when the sound is off.
+            if (autoplay) parameters.Add("autoplay=1");
+
+            if (host is "youtu.be" or "youtube.com" or "youtube-nocookie.com")
+            {
+                var id = host == "youtu.be" ? segments.FirstOrDefault()
+                    : segments is ["embed" or "shorts" or "live", var fromPath, ..] ? fromPath
+                    : segments is ["watch"] ? query.GetValueOrDefault("v")
+                    : null;
+                if (id == null || !Regex.IsMatch(id, "^[A-Za-z0-9_-]{6,20}$"))
+                {
+                    return null;
+                }
+
+                if (autoplay || muted) parameters.Add("mute=1");
+                //YouTube only repeats a single video when it is also given as a playlist.
+                if (loop) parameters.Add($"loop=1&playlist={id}");
+
+                //Links to a moment in a video have the time as "90" or "90s".
+                var start = (query.GetValueOrDefault("t") ?? query.GetValueOrDefault("start"))?.TrimEnd('s');
+                if (int.TryParse(start, out var seconds) && seconds > 0) parameters.Add($"start={seconds}");
+
+                //The privacy enhanced player does not set cookies until the video is played.
+                return $"https://www.youtube-nocookie.com/embed/{id}" + (parameters.Count > 0 ? $"?{string.Join('&', parameters)}" : string.Empty);
+            }
+
+            if (host is "vimeo.com" or "player.vimeo.com")
+            {
+                var path = segments is ["video", ..] ? segments[1..] : segments;
+                if (path.Length == 0 || !Regex.IsMatch(path[0], "^[0-9]+$"))
+                {
+                    return null;
+                }
+
+                //Unlisted videos are only shown with their key, which follows the number or is the "h" parameter.
+                var key = path.Length > 1 ? path[1] : query.GetValueOrDefault("h");
+                if (key != null && Regex.IsMatch(key, "^[A-Za-z0-9]+$")) parameters.Add($"h={key}");
+                if (autoplay || muted) parameters.Add("muted=1");
+                if (loop) parameters.Add("loop=1");
+
+                return $"https://player.vimeo.com/video/{path[0]}" + (parameters.Count > 0 ? $"?{string.Join('&', parameters)}" : string.Empty);
+            }
+
+            return null;
+        }
+
+        private static string EmbeddedPlayer(string url, int? width)
+            => $"<div class=\"tw-video-embed\"{(width > 0 ? $" style=\"max-width: {width}px\"" : string.Empty)}>"
+            + $"<iframe src=\"{WebUtility.HtmlEncode(url)}\" title=\"Video\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\""
+            + " allow=\"autoplay; encrypted-media; fullscreen; picture-in-picture; web-share\" allowfullscreen></iframe></div>";
+
+        [TwStandardFunctionPlugin("Video", "Plays a video that is attached to the page (MP4, MOV, WebM or Ogg) or a YouTube or Vimeo video. Other formats are shown as a download link.")]
         public async Task<TwPluginResult> Video(ITwEngineState state,
             string name, int? width = null, string? poster = null, bool loop = false, bool muted = false, bool autoplay = false)
         {
+            var embed = EmbeddedPlayerUrl(name, loop, muted, autoplay);
+            if (embed != null)
+            {
+                return new TwPluginResult(EmbeddedPlayer(embed, width));
+            }
+
             var media = await ResolveMedia(state, name);
             if (media.Attachment == null)
             {

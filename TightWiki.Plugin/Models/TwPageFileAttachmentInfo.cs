@@ -32,6 +32,11 @@
         public string Name { get; set; } = string.Empty;
 
         /// <summary>
+        /// Text that describes the file, shown with it in galleries. Null or empty if it has none.
+        /// </summary>
+        public string? Caption { get; set; }
+
+        /// <summary>
         /// The MIME content type of the attached file.
         /// </summary>
         public string ContentType { get; set; } = string.Empty;

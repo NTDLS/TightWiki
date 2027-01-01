@@ -1504,6 +1504,24 @@ namespace TightWiki.Repository
             return TwRenameAttachmentResult.Renamed;
         }
 
+        public async Task<bool> SetPageAttachmentCaption(string pageNavigation, string fileNavigation, string? caption)
+        {
+            var pageFileId = await PagesFactory.QuerySingleOrDefaultAsync<int?>("GetPageFileIdByPageNavigationAndFileNavigation.sql",
+                new { PageNavigation = pageNavigation, FileNavigation = fileNavigation });
+            if (pageFileId == null)
+            {
+                return false;
+            }
+
+            await PagesFactory.ExecuteAsync("SetPageFileCaption.sql",
+                new { PageFileId = pageFileId, Caption = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim() });
+
+            //This page and any that show its images are cached with the old caption.
+            MemCache.ClearCategory(MemCache.Category.Page);
+
+            return true;
+        }
+
         public async Task<List<TwPageAttachmentSummary>> GetAllPageAttachmentsPaged(int pageNumber,
             string? orderBy = null, string? orderByDirection = null, string? searchString = null, int status = 0)
         {

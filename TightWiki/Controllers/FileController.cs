@@ -690,6 +690,45 @@ namespace TightWiki.Controllers
             }
         }
 
+        public class CaptionAttachmentRequest
+        {
+            public string Caption { get; set; } = string.Empty;
+        }
+
+        /// <summary>
+        /// Sets the caption of a page attachment. An empty caption removes it.
+        /// </summary>
+        [Authorize]
+        [HttpPost("Caption/{givenPageNavigation}/{givenFileNavigation}")]
+        public async Task<ActionResult> Caption(string givenPageNavigation, string givenFileNavigation, [FromBody] CaptionAttachmentRequest request)
+        {
+            try
+            {
+                await SessionState.RequirePermission(givenPageNavigation, TwPermission.Edit);
+
+                var pageNavigation = new TwNamespaceNavigation(givenPageNavigation).Canonical;
+                var fileNavigation = new TwNamespaceNavigation(givenFileNavigation).Canonical;
+
+                if (request.Caption?.Length > 500)
+                {
+                    return UploadError(StatusCodes.Status400BadRequest, Localize("The caption can not be longer than 500 characters."));
+                }
+
+                return await pageRepository.SetPageAttachmentCaption(pageNavigation, fileNavigation, request.Caption)
+                    ? Json(new { success = true })
+                    : UploadError(StatusCodes.Status404NotFound, Localize("[{0}] was not found on the page [{1}].", fileNavigation, pageNavigation));
+            }
+            catch (UnauthorizedException ex)
+            {
+                return UploadError(StatusCodes.Status403Forbidden, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Failed to set the caption of a page attachment");
+                return UploadError(StatusCodes.Status500InternalServerError, Localize("An error occurred: {0}", ex.GetBaseException().Message));
+            }
+        }
+
         #region AutoComplete.
 
         [Authorize]

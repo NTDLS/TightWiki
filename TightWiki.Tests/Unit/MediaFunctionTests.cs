@@ -100,6 +100,64 @@ namespace TightWiki.Tests.Unit
         }
 
         [Fact]
+        public async Task CaptionsAreShownInsteadOfFileNames()
+        {
+            var pageName = await CreatePageWithAttachments(("one.png", "image/png"), ("two.png", "image/png"));
+            var navigation = TwNavigation.Clean(pageName);
+            var repository = fixture.Artifacts.DatabaseManager.PageRepository;
+
+            Assert.True(await repository.SetPageAttachmentCaption(navigation, "one_png", "  The <first> one  "));
+            Assert.False(await repository.SetPageAttachmentCaption(navigation, "missing_png", "Nothing"));
+
+            foreach (var function in new[] { "AttachmentGallery", "AttachmentCarousel" })
+            {
+                var html = (await fixture.WikiTransform(pageName, $"##{function}()")).HtmlResult;
+                Assert.Contains("The &lt;first&gt; one", html);
+                Assert.Contains("two.png", html);
+                Assert.DoesNotContain(">one.png<", html);
+            }
+
+            //An empty caption removes it.
+            Assert.True(await repository.SetPageAttachmentCaption(navigation, "one_png", " "));
+            Assert.Contains(">one.png<", (await fixture.WikiTransform(pageName, "##AttachmentGallery()")).HtmlResult);
+        }
+
+        [Theory]
+        [InlineData("https://www.youtube.com/watch?v=ab__cd--EfG", "https://www.youtube-nocookie.com/embed/ab__cd--EfG")]
+        [InlineData("https://youtu.be/dQw4w9WgXcQ?t=90s", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=90")]
+        [InlineData("youtube.com/shorts/dQw4w9WgXcQ", "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ")]
+        [InlineData("https://vimeo.com/76979871", "https://player.vimeo.com/video/76979871")]
+        [InlineData("https://vimeo.com/76979871/8272103f6e", "https://player.vimeo.com/video/76979871?h=8272103f6e")]
+        public async Task YouTubeAndVimeoLinksAreEmbedded(string link, string player)
+        {
+            var result = await fixture.WikiTransform("Media Embed Test", $"##Video({link})");
+
+            Assert.Empty(result.Errors);
+            Assert.Contains($"<iframe src=\"{player}\"", result.HtmlResult);
+        }
+
+        [Fact]
+        public async Task EmbeddedVideoOptionsBecomePlayerParameters()
+        {
+            var html = (await fixture.WikiTransform("Media Embed Test",
+                "##Video(https://youtu.be/dQw4w9WgXcQ, :width=640, :loop=true, :autoplay=true)")).HtmlResult;
+
+            Assert.Contains("style=\"max-width: 640px\"", html);
+            Assert.Contains("embed/dQw4w9WgXcQ?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=dQw4w9WgXcQ\"", html);
+        }
+
+        [Theory]
+        [InlineData("https://example.com/watch?v=dQw4w9WgXcQ")]
+        [InlineData("https://youtube.com.example.com/watch?v=dQw4w9WgXcQ")]
+        [InlineData("https://www.youtube.com/watch?v=bad\"id")]
+        public async Task OtherLinksAreNotEmbedded(string link)
+        {
+            var result = await fixture.WikiTransform("Media Embed Test", $"##Video({link})");
+
+            Assert.DoesNotContain("<iframe", result.HtmlResult);
+        }
+
+        [Fact]
         public async Task RenamingAnAttachmentKeepsItsContentAndRefusesNamesInUse()
         {
             var pageName = await CreatePageWithAttachments(("before.png", "image/png"), ("taken.png", "image/png"));
