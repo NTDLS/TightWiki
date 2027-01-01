@@ -80,7 +80,7 @@ namespace TightWiki.Areas.Identity.Pages.Account.Manage
 
             if (hasPassword)
             {
-                return RedirectToPage($"{WikiConfiguration.BasePath}/Identity/ChangePassword");
+                return RedirectToPage("./ChangePassword");
             }
 
             return Page();

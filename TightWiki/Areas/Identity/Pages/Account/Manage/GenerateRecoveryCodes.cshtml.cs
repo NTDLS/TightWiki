@@ -75,7 +75,7 @@ namespace TightWiki.Areas.Identity.Pages.Account.Manage
 
             _logger.LogInformation("User with ID '{UserId}' has generated new 2FA recovery codes.", userId);
             StatusMessage = Localize("You have generated new recovery codes.");
-            return RedirectToPage($"{WikiConfiguration.BasePath}/Identity/ShowRecoveryCodes");
+            return RedirectToPage("./ShowRecoveryCodes");
         }
     }
 }

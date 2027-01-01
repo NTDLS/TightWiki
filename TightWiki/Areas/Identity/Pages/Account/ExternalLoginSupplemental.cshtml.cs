@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using NTDLS.Helpers;
@@ -9,6 +10,7 @@ using TightWiki.Pages;
 using TightWiki.Plugin;
 using TightWiki.Plugin.Interfaces;
 using TightWiki.Plugin.Interfaces.Repository;
+using TightWiki.Plugin.Library;
 using static TightWiki.Plugin.TwConstants;
 
 namespace TightWiki.Areas.Identity.Pages.Account
@@ -50,6 +52,10 @@ namespace TightWiki.Areas.Identity.Pages.Account
     {
         [BindProperty]
         public string? ReturnUrl { get; set; }
+
+        /// <summary>Shown by the login page after a redirect.</summary>
+        [TempData]
+        public new string? ErrorMessage { get; set; }
 
         private UserManager<IdentityUser> _userManager;
         private readonly ILogger<ITwEngine> _logger;
@@ -134,6 +140,26 @@ namespace TightWiki.Areas.Identity.Pages.Account
 
                 await PopulateDefaults();
 
+                var info = await SignInManager.GetExternalLoginInfoAsync();
+
+                //The user who already finished signing up (such as by submitting the form twice) only needs to be signed in.
+                var user = info == null
+                    ? await _userManager.GetUserAsync(User)
+                    : await _userManager.FindByLoginAsync(info.LoginProvider, info.ProviderKey);
+
+                if (user != null && await _usersRepository.GetBasicProfileByUserId(Guid.Parse(user.Id)) != null)
+                {
+                    await SignInManager.SignInAsync(user, isPersistent: false);
+                    return Redirect(ReturnUrl);
+                }
+
+                if (info == null)
+                {
+                    await LogMissingExternalLogin();
+                    ErrorMessage = Localize("Your sign-in with the external provider was lost. Please sign in again.");
+                    return Redirect($"{WikiConfiguration.BasePath}/Identity/Account/Login?ReturnUrl={WebUtility.UrlEncode(ReturnUrl)}");
+                }
+
                 if (SignupTermsRequired && !Input.AcceptTerms)
                 {
                     ModelState.AddModelError("Input.AcceptTerms", Localize("You must agree to the terms to sign up."));
@@ -149,40 +175,35 @@ namespace TightWiki.Areas.Identity.Pages.Account
                     ModelState.AddModelError("Input.AccountName", Localize("Display Name is required."));
                     return Page();
                 }
-                else if (await _usersRepository.DoesProfileAccountExist(Input.AccountName))
+                else if (await _usersRepository.DoesProfileAccountExist(TwNavigation.Clean(Input.AccountName)))
                 {
                     ModelState.AddModelError("Input.AccountName", Localize("Display Name is already in use."));
                     return Page();
                 }
 
-                var info = await SignInManager.GetExternalLoginInfoAsync();
-                if (info == null)
+                //A user without a profile is left over from a signup which did not finish, so it is completed rather than created again.
+                if (user == null)
                 {
-                    return NotifyOfError(Localize("An error occurred retrieving user information from the external provider."));
-                }
+                    var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+                    if (string.IsNullOrEmpty(email))
+                    {
+                        return NotifyOfError(Localize("The email address was not supplied by the external provider."));
+                    }
 
-                var email = info.Principal.FindFirstValue(ClaimTypes.Email).EnsureNotNull();
-                if (string.IsNullOrEmpty(email))
-                {
-                    return NotifyOfError(Localize("The email address was not supplied by the external provider."));
-                }
+                    user = new IdentityUser { UserName = email, Email = email };
+                    var result = await _userManager.CreateAsync(user);
+                    if (!result.Succeeded)
+                    {
+                        return NotifyOfError(Localize("An error occurred while creating the user."));
+                    }
 
-                var user = new IdentityUser { UserName = email, Email = email };
-                var result = await _userManager.CreateAsync(user);
-                if (!result.Succeeded)
-                {
-                    return NotifyOfError(Localize("An error occurred while creating the user."));
+                    result = await _userManager.AddLoginAsync(user, info);
+                    if (!result.Succeeded)
+                    {
+                        await _userManager.DeleteAsync(user);
+                        return NotifyOfError(Localize("An error occurred while adding the login."));
+                    }
                 }
-
-                result = await _userManager.AddLoginAsync(user, info);
-                if (!result.Succeeded)
-                {
-                    return NotifyOfError(Localize("An error occurred while adding the login."));
-                }
-
-                var membershipConfig = await _configurationRepository.GetConfigurationEntryValuesByGroupName(TwConfigGroup.Membership);
-                await _usersRepository.CreateProfile(Guid.Parse(user.Id), Input.AccountName);
-                await _usersRepository.AddRoleMemberByname(Guid.Parse(user.Id), membershipConfig.Value<string>("Default Signup Role").EnsureNotNull());
 
                 var claimsToAdd = new List<Claim>
                 {
@@ -200,20 +221,35 @@ namespace TightWiki.Areas.Identity.Pages.Account
 
                 await _usersRepository.UpsertUserClaims(_userManager, user, claimsToAdd);
 
-                _ = Task.Run(() => _signupNotificationService.NotifyAdministrators(Guid.Parse(user.Id)));
+                //The profile marks the signup as complete, so it is created after everything it does not depend on.
+                var membershipConfig = await _configurationRepository.GetConfigurationEntryValuesByGroupName(TwConfigGroup.Membership);
+                await _usersRepository.CreateProfile(Guid.Parse(user.Id), Input.AccountName);
+                await _usersRepository.AddRoleMemberByname(Guid.Parse(user.Id), membershipConfig.Value<string>("Default Signup Role").EnsureNotNull());
+
+                var userId = Guid.Parse(user.Id);
+                _ = Task.Run(() => _signupNotificationService.NotifyAdministrators(userId));
 
                 await SignInManager.SignInAsync(user, isPersistent: false);
             }
             catch (Exception ex)
             {
-                _logger.LogError("Exception: {Message}", ex.Message);
+                _logger.LogError(ex, "Error completing an external signup: {Message}", ex.Message);
+                return NotifyOfError(Localize("An error occurred while completing your signup."));
             }
 
-            if (string.IsNullOrEmpty(ReturnUrl))
-            {
-                return Redirect($"{WikiConfiguration.BasePath}/");
-            }
-            return Redirect(ReturnUrl);
+            return Redirect(string.IsNullOrEmpty(ReturnUrl) ? $"{WikiConfiguration.BasePath}/" : ReturnUrl);
+        }
+
+        /// <summary>
+        /// Records why the external sign in was not available, which is otherwise impossible to tell after the fact.
+        /// </summary>
+        private async Task LogMissingExternalLogin()
+        {
+            var cookieReceived = Request.Cookies.Keys.Any(o => o.StartsWith($".AspNetCore.{IdentityConstants.ExternalScheme}", StringComparison.Ordinal));
+            var authentication = await HttpContext.AuthenticateAsync(IdentityConstants.ExternalScheme);
+
+            _logger.LogError("External signup had no external login information. Cookie received: {CookieReceived}, failure: {Failure}",
+                cookieReceived, authentication.Failure?.Message ?? "none");
         }
     }
 }
