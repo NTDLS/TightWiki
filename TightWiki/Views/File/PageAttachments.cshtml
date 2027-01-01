@@ -33,6 +33,65 @@
         });
     }
 
+    function startRename(button) {
+        const item = button.closest('.list-group-item');
+        const form = item.querySelector('.rename-form');
+        item.querySelector('.file-row').classList.add('d-none');
+        form.classList.remove('d-none');
+
+        //Select the name without its extension, which can not be changed.
+        const input = form.querySelector('input');
+        input.value = input.defaultValue;
+        input.focus();
+        const dot = input.value.lastIndexOf('.');
+        input.setSelectionRange(0, dot > 0 ? dot : input.value.length);
+    }
+
+    function cancelRename(element) {
+        const item = element.closest('.list-group-item');
+        item.querySelector('.rename-form').classList.add('d-none');
+        item.querySelector('.rename-error').textContent = '';
+        item.querySelector('.file-row').classList.remove('d-none');
+    }
+
+    //The attachment list is inside the page editor, so Enter and Escape must not reach the editor's own form.
+    function renameKey(event, input) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            saveRename(input);
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            cancelRename(input);
+        }
+    }
+
+    function saveRename(element) {
+        const item = element.closest('.list-group-item');
+        const input = item.querySelector('.rename-form input');
+        const pageNavigation = @Json.Serialize(Model.PageNavigation);
+
+        if (input.value.trim() === input.defaultValue) {
+            cancelRename(element);
+            return;
+        }
+
+        $.ajax({
+            type: 'POST',
+            url: @Json.Serialize($"{WikiConfiguration.BasePath}/File/Rename/")
+                + encodeURIComponent(pageNavigation) + '/' + encodeURIComponent(input.dataset.file),
+            contentType: 'application/json',
+            data: JSON.stringify({ name: input.value }),
+            success: function () {
+                $("#uploadedFiles").load(@Json.Serialize($"{WikiConfiguration.BasePath}/File/PageAttachments/") + encodeURIComponent(pageNavigation));
+            },
+            error: function (response) {
+                item.querySelector('.rename-error').textContent = response.responseJSON?.message
+                    ?? @Json.Serialize(Localize("The file could not be renamed."));
+            }
+        });
+    }
+
     function copyToClipboard(fileName, contentType, element) {
         //The editor loads attachment-uploader.js, which chooses ##Image, ##Video, ##Audio or ##File from the file's type.
         copyText(TwAttachmentUploader.tagFor(fileName, contentType), @Json.Serialize(Localize("Tag Copied")), element);
@@ -68,7 +127,8 @@
 
 @foreach (var x in Model.Files)
 {
-    <div class="list-group-item d-flex justify-content-between align-items-center">
+    <div class="list-group-item">
+    <div class="file-row d-flex justify-content-between align-items-center">
         <div class="ms-1 mb-1">
             <a href="@WikiConfiguration.BasePath/File/Binary/@x.PageNavigation/@x.FileNavigation" target="_blank">@x.Name</a> <span class="file-meta">(@x.FriendlySize)</span>
             <a href="@WikiConfiguration.BasePath/File/Revisions/@x.PageNavigation/@x.FileNavigation" target="_blank">@x.FileRevision @Localize("revisions")</a>
@@ -85,10 +145,24 @@
                     <i class="bi bi-clipboard me-1"></i>@Localize("Copy Name")
                 </button>
             </div>
+            @if (await sessionState.HoldsPermission(TwPermission.Edit))
+            {
+                <button type="button" class="btn btn-thin btn-secondary" onclick="startRename(this)">@Localize("Rename")</button>
+            }
             @if (await sessionState.HoldsPermission(TwPermission.Delete))
             {
                 <button type="button" class="btn btn-thin btn-danger" data-file="@x.FileNavigation" onclick="detachFile(this.dataset.file)">@Localize("Detach")</button>
             }
         </div>
+    </div>
+    <div class="rename-form d-none">
+        <div class="input-group input-group-sm">
+            <input type="text" class="form-control" value="@x.Name" data-file="@x.FileNavigation" aria-label="@Localize("New file name")" onkeydown="renameKey(event, this)" />
+            <button type="button" class="btn btn-primary" onclick="saveRename(this)">@Localize("Save")</button>
+            <button type="button" class="btn btn-secondary" onclick="cancelRename(this)">@Localize("Cancel")</button>
+        </div>
+        <div class="small text-muted mt-1">@Localize("Pages that show this file by its old name will need to be updated.")</div>
+        <div class="rename-error small text-danger"></div>
+    </div>
     </div>
 }

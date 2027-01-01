@@ -23,6 +23,8 @@
 		<None Remove="Scripts\DeletePageCommentByUserAndId.sql" />
 		<None Remove="Scripts\DeletePageStatisticsByPageId.sql" />
 		<None Remove="Scripts\DetachPageRevisionAttachment.sql" />
+		<None Remove="Scripts\RenamePageFile.sql" />
+		<None Remove="Scripts\GetPageFileIdByPageNavigationAndFileNavigation.sql" />
 		<None Remove="Scripts\DoesEmailAddressExist.sql" />
 		<None Remove="Scripts\DoesProfileAccountExist.sql" />
 		<None Remove="Scripts\ForeignKeyCheck.sql" />
@@ -305,6 +307,8 @@
 		<EmbeddedResource Include="Scripts\DeletePageCommentByUserAndId.sql" />
 		<EmbeddedResource Include="Scripts\DeletePageStatisticsByPageId.sql" />
 		<EmbeddedResource Include="Scripts\DetachPageRevisionAttachment.sql" />
+		<EmbeddedResource Include="Scripts\RenamePageFile.sql" />
+		<EmbeddedResource Include="Scripts\GetPageFileIdByPageNavigationAndFileNavigation.sql" />
 		<EmbeddedResource Include="Scripts\DoesEmailAddressExist.sql" />
 		<EmbeddedResource Include="Scripts\DoesProfileAccountExist.sql" />
 		<EmbeddedResource Include="Scripts\GetAccountProfileByNavigation.sql" />

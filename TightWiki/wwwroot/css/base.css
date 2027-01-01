@@ -188,3 +188,174 @@ mark {
 :root:not([data-bs-theme="dark"]) .tw-dark-only {
     display: none;
 }
+
+/* ##AttachmentGallery */
+.tw-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--tw-gallery-size, 200px), 100%), 1fr));
+    gap: 0.75rem;
+    margin: 0.5rem 0 1rem;
+}
+
+.tw-gallery-item {
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    background: var(--bs-tertiary-bg);
+}
+
+.tw-gallery-item a {
+    display: block;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+}
+
+.tw-gallery-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.2s ease;
+}
+
+.tw-gallery-item a:hover img,
+.tw-gallery-item a:focus-visible img {
+    transform: scale(1.04);
+}
+
+.tw-gallery-item figcaption {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tw-lightbox {
+    border: 0;
+    padding: 0;
+    width: 100vw;
+    height: 100vh;
+    max-width: 100vw;
+    max-height: 100vh;
+    background: rgba(0, 0, 0, 0.92);
+    color: #fff;
+}
+
+.tw-lightbox[open] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tw-lightbox figure {
+    margin: 0;
+    text-align: center;
+}
+
+.tw-lightbox img {
+    max-width: 90vw;
+    max-height: 85vh;
+}
+
+.tw-lightbox button {
+    position: absolute;
+    border: 0;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border-radius: 50%;
+    width: 2.75rem;
+    height: 2.75rem;
+    font-size: 1.25rem;
+}
+
+.tw-lightbox-close { top: 1rem; right: 1rem; }
+.tw-lightbox-previous { left: 1rem; }
+.tw-lightbox-next { right: 1rem; }
+
+/* ##AttachmentCarousel */
+.tw-carousel {
+    margin: 0.5rem 0 1rem;
+}
+
+/* The stage stays dark in both themes, so the controls and any image stand out. */
+.tw-carousel-stage {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--bs-border-radius-lg);
+    background: #111;
+}
+
+.tw-carousel .carousel-item {
+    height: var(--tw-carousel-height, 400px);
+}
+
+.tw-carousel .carousel-item a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+}
+
+.tw-carousel .carousel-item img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.tw-carousel-name {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    padding: 0.25rem 0.75rem;
+    text-align: center;
+    font-size: 0.85rem;
+    color: #fff;
+    background: rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+}
+
+.tw-carousel .carousel-control-prev,
+.tw-carousel .carousel-control-next {
+    width: 10%;
+    opacity: 0.85;
+}
+
+/* Bootstrap turns the arrows black in dark mode, which would hide them on the dark stage. */
+.tw-carousel.carousel .carousel-control-prev-icon,
+.tw-carousel.carousel .carousel-control-next-icon {
+    filter: drop-shadow(0 0 3px #000);
+}
+
+/* Bootstrap overlays its indicators on the slides, these are a row of thumbnails below them instead. */
+.tw-carousel .carousel-indicators {
+    position: static;
+    justify-content: safe center;
+    gap: 0.5rem;
+    margin: 0.5rem 0 0;
+    overflow-x: auto;
+}
+
+.tw-carousel .carousel-indicators [data-bs-target] {
+    flex: 0 0 auto;
+    width: 5rem;
+    height: 3.5rem;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    text-indent: 0;
+    border: 2px solid transparent;
+    border-radius: var(--bs-border-radius);
+    background: none;
+}
+
+.tw-carousel .carousel-indicators [data-bs-target].active {
+    border-color: var(--bs-primary);
+}
+
+.tw-carousel .carousel-indicators img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}

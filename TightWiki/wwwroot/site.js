@@ -66,6 +66,52 @@
         });
     });
 
+    //Images of a ##AttachmentGallery open in a viewer that can step through the gallery.
+    //  Without this (or with a modifier key held) their links open the image as usual.
+    document.addEventListener('click', function (event) {
+        const link = event.target.closest('.tw-gallery a');
+        if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || typeof HTMLDialogElement !== 'function') {
+            return;
+        }
+        event.preventDefault();
+
+        const links = Array.from(link.closest('.tw-gallery').querySelectorAll('a'));
+        let index = links.indexOf(link);
+
+        const dialog = document.createElement('dialog');
+        dialog.className = 'tw-lightbox';
+        dialog.innerHTML = '<button type="button" class="tw-lightbox-close"><i class="bi bi-x-lg"></i></button>'
+            + '<button type="button" class="tw-lightbox-previous"><i class="bi bi-chevron-left"></i></button>'
+            + '<figure><img alt=""><figcaption></figcaption></figure>'
+            + '<button type="button" class="tw-lightbox-next"><i class="bi bi-chevron-right"></i></button>';
+
+        const image = dialog.querySelector('img');
+        const caption = dialog.querySelector('figcaption');
+
+        function show(newIndex) {
+            index = (newIndex + links.length) % links.length;
+            image.src = links[index].href;
+            image.alt = caption.textContent = links[index].title;
+        }
+
+        dialog.querySelectorAll('.tw-lightbox-previous, .tw-lightbox-next').forEach(function (button) {
+            button.hidden = links.length < 2;
+        });
+        dialog.querySelector('.tw-lightbox-previous').addEventListener('click', function () { show(index - 1); });
+        dialog.querySelector('.tw-lightbox-next').addEventListener('click', function () { show(index + 1); });
+        dialog.querySelector('.tw-lightbox-close').addEventListener('click', function () { dialog.close(); });
+        dialog.addEventListener('click', function (e) { if (e.target === dialog) { dialog.close(); } });
+        dialog.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowLeft') { show(index - 1); }
+            if (e.key === 'ArrowRight') { show(index + 1); }
+        });
+        dialog.addEventListener('close', function () { dialog.remove(); });
+
+        show(index);
+        document.body.appendChild(dialog);
+        dialog.showModal();
+    });
+
     //Success messages dismiss themselves after a few seconds.
     document.addEventListener('DOMContentLoaded', function () {
         setTimeout(function () {

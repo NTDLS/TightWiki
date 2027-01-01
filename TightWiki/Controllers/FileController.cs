@@ -634,6 +634,62 @@ namespace TightWiki.Controllers
             }
         }
 
+        public class RenameAttachmentRequest
+        {
+            public string Name { get; set; } = string.Empty;
+        }
+
+        /// <summary>
+        /// Renames a page attachment. The extension has to stay the same because it determines the type of the file.
+        /// </summary>
+        [Authorize]
+        [HttpPost("Rename/{givenPageNavigation}/{givenFileNavigation}")]
+        public async Task<ActionResult> Rename(string givenPageNavigation, string givenFileNavigation, [FromBody] RenameAttachmentRequest request)
+        {
+            try
+            {
+                await SessionState.RequirePermission(givenPageNavigation, TwPermission.Edit);
+
+                var pageNavigation = new TwNamespaceNavigation(givenPageNavigation).Canonical;
+                var fileNavigation = new TwNamespaceNavigation(givenFileNavigation).Canonical;
+                var newName = request.Name?.Trim() ?? string.Empty;
+
+                if (newName.IndexOfAny(['\\', '/', ':', '*', '?', '"', '<', '>', '|']) >= 0 || newName.Any(char.IsControl)
+                    || string.IsNullOrEmpty(TwNavigation.Clean(Path.GetFileNameWithoutExtension(newName))))
+                {
+                    return UploadError(StatusCodes.Status400BadRequest, Localize("That is not a valid file name."));
+                }
+
+                var file = await pageRepository.GetPageFileAttachmentInfoByPageNavigationPageRevisionAndFileNavigation(pageNavigation, fileNavigation);
+                if (file == null)
+                {
+                    return UploadError(StatusCodes.Status404NotFound, Localize("[{0}] was not found on the page [{1}].", fileNavigation, pageNavigation));
+                }
+
+                if (!Path.GetExtension(file.Name).Equals(Path.GetExtension(newName), StringComparison.OrdinalIgnoreCase))
+                {
+                    return UploadError(StatusCodes.Status400BadRequest, Localize("The file extension can not be changed."));
+                }
+
+                return await pageRepository.RenamePageAttachment(pageNavigation, fileNavigation, newName) switch
+                {
+                    TwRenameAttachmentResult.Renamed => Json(new { success = true }),
+                    TwRenameAttachmentResult.NameInUse => UploadError(StatusCodes.Status409Conflict,
+                        Localize("This page already has a file named [{0}], which may be a detached one.", newName)),
+                    _ => UploadError(StatusCodes.Status404NotFound, Localize("[{0}] was not found on the page [{1}].", fileNavigation, pageNavigation))
+                };
+            }
+            catch (UnauthorizedException ex)
+            {
+                return UploadError(StatusCodes.Status403Forbidden, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(ex, "Failed to rename page attachment");
+                return UploadError(StatusCodes.Status500InternalServerError, Localize("An error occurred: {0}", ex.GetBaseException().Message));
+            }
+        }
+
         #region AutoComplete.
 
         [Authorize]

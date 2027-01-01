@@ -1,6 +1,7 @@
 ﻿using NTDLS.Helpers;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using TightWiki.Plugin.Attributes;
 using TightWiki.Plugin.Attributes.Functions;
 using TightWiki.Plugin.Engine;
@@ -57,6 +58,135 @@ namespace TightWiki.Plugin.Default.StandardFunctions
 
             return new TwPluginResult(html.ToString());
         }
+
+        [TwStandardFunctionPlugin("AttachmentGallery", "Displays a gallery of the images attached to a page, optionally only those whose names match a mask.")]
+        public async Task<TwPluginResult> AttachmentGallery(ITwEngineState state,
+            string[]? masks = null, int size = 200, bool showNames = true, string? pageName = null)
+        {
+            var (navigation, revision, images) = await GetAttachedImages(state, masks, pageName);
+
+            if (images.Count == 0)
+            {
+                return NoImages(state);
+            }
+
+            size = Math.Clamp(size, 80, 600);
+
+            var html = new StringBuilder($"<div class=\"tw-gallery\" style=\"--tw-gallery-size: {size}px\">");
+            foreach (var image in images)
+            {
+                var link = $"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{navigation}/{image.FileNavigation}"
+                    + (revision != null ? $"/{revision}" : string.Empty);
+                var name = WebUtility.HtmlEncode(image.Name);
+
+                //The thumbnails are twice the size of their boxes so they stay sharp on high density screens.
+                html.Append($"<figure class=\"tw-gallery-item\"><a href=\"{WebUtility.HtmlEncode(link)}\" target=\"_blank\" title=\"{name}\">"
+                    + $"<img src=\"{WebUtility.HtmlEncode($"{link}?MaxWidth={size * 2}")}\" alt=\"{name}\" loading=\"lazy\" /></a>");
+                if (showNames)
+                {
+                    html.Append($"<figcaption>{name}</figcaption>");
+                }
+                html.Append("</figure>");
+            }
+            html.Append("</div>");
+
+            return new TwPluginResult(html.ToString());
+        }
+
+        [TwStandardFunctionPlugin("AttachmentCarousel", "Displays a carousel of the images attached to a page, optionally only those whose names match a mask.")]
+        public async Task<TwPluginResult> AttachmentCarousel(ITwEngineState state,
+            string[]? masks = null, int height = 400, bool showNames = true, string? pageName = null)
+        {
+            var (navigation, revision, images) = await GetAttachedImages(state, masks, pageName);
+
+            if (images.Count == 0)
+            {
+                return NoImages(state);
+            }
+
+            var id = state.GetNextTagMarker("Carousel");
+            var slides = new StringBuilder();
+            var thumbnails = new StringBuilder();
+
+            for (int i = 0; i < images.Count; i++)
+            {
+                var link = $"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{navigation}/{images[i].FileNavigation}"
+                    + (revision != null ? $"/{revision}" : string.Empty);
+                var name = WebUtility.HtmlEncode(images[i].Name);
+                var active = i == 0 ? " active" : string.Empty;
+
+                slides.Append($"<div class=\"carousel-item{active}\"><a href=\"{WebUtility.HtmlEncode(link)}\" target=\"_blank\">"
+                    + $"<img src=\"{WebUtility.HtmlEncode($"{link}?MaxWidth=1600")}\" alt=\"{name}\" loading=\"lazy\" /></a>");
+                if (showNames)
+                {
+                    slides.Append($"<div class=\"tw-carousel-name\">{name}</div>");
+                }
+                slides.Append("</div>");
+
+                thumbnails.Append($"<button type=\"button\" class=\"{active.Trim()}\" data-bs-target=\"#{id}\" data-bs-slide-to=\"{i}\""
+                    + $" title=\"{name}\" aria-label=\"{name}\"><img src=\"{WebUtility.HtmlEncode($"{link}?MaxWidth=200")}\" alt=\"\" loading=\"lazy\" /></button>");
+            }
+
+            height = Math.Clamp(height, 150, 900);
+
+            var html = new StringBuilder($"<div id=\"{id}\" class=\"carousel slide tw-carousel\" tabindex=\"0\" style=\"--tw-carousel-height: {height}px\">");
+            html.Append($"<div class=\"tw-carousel-stage\"><div class=\"carousel-inner\">{slides}</div>");
+            if (images.Count > 1)
+            {
+                var previous = WebUtility.HtmlEncode(state.Localizer["Previous"].Value);
+                var next = WebUtility.HtmlEncode(state.Localizer["Next"].Value);
+
+                html.Append($"<button class=\"carousel-control-prev\" type=\"button\" data-bs-target=\"#{id}\" data-bs-slide=\"prev\">"
+                    + $"<span class=\"carousel-control-prev-icon\" aria-hidden=\"true\"></span><span class=\"visually-hidden\">{previous}</span></button>"
+                    + $"<button class=\"carousel-control-next\" type=\"button\" data-bs-target=\"#{id}\" data-bs-slide=\"next\">"
+                    + $"<span class=\"carousel-control-next-icon\" aria-hidden=\"true\"></span><span class=\"visually-hidden\">{next}</span></button>");
+            }
+            html.Append("</div>");
+
+            //The thumbnails are the carousel's indicators, so the one of the image that is shown stays highlighted.
+            if (images.Count > 1)
+            {
+                html.Append($"<div class=\"carousel-indicators\">{thumbnails}</div>");
+            }
+            html.Append("</div>");
+
+            return new TwPluginResult(html.ToString());
+        }
+
+        /// <summary>
+        /// The images attached to a page whose names match any of the masks, or all of its images when there are no masks.
+        /// </summary>
+        /// <returns>Also the page the images are on, and the revision of it they were read from (null for the current one).</returns>
+        private static async Task<(string Navigation, int? Revision, List<TwPageFileAttachmentInfo> Images)> GetAttachedImages(
+            ITwEngineState state, string[]? masks, string? pageName)
+        {
+            var navigation = TwNamespaceNavigation.CleanAndValidate(pageName ?? state.Page.Navigation);
+            //Files on this page are versioned with it, files on another page are always that page's current ones.
+            var revision = pageName == null ? state.Revision : null;
+
+            var attachments = await state.Engine.DatabaseManager.PageRepository
+                .GetPageFilesInfoByPageNavigationAndPageRevisionPaged(navigation, 1, int.MaxValue, revision);
+
+            var patterns = (masks ?? []).Where(o => !string.IsNullOrWhiteSpace(o)).Select(MaskToRegex).ToList();
+            var images = attachments
+                .Where(o => o.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                .Where(o => patterns.Count == 0 || patterns.Any(p => p.IsMatch(o.Name)))
+                .ToList();
+
+            return (navigation, revision, images);
+        }
+
+        private static TwPluginResult NoImages(ITwEngineState state)
+        {
+            return new TwPluginResult($"<div class=\"text-muted fst-italic\">{WebUtility.HtmlEncode(state.Localizer["No images found."].Value)}</div>");
+        }
+
+        /// <summary>
+        /// Converts a file name mask, where * is any run of characters and ? is any one character, into a regular expression.
+        /// </summary>
+        private static Regex MaskToRegex(string mask)
+            => new("^" + Regex.Escape(mask.Trim()).Replace("\\*", ".*").Replace("\\?", ".") + "$",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
         [TwStandardFunctionPlugin("Image", "Displays an image that is attached to the page.", isLitePermissiable: true)]
         public async Task<TwPluginResult> Image(ITwEngineState state,

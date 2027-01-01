@@ -45,6 +45,82 @@ namespace TightWiki.Tests.Unit
         }
 
         [Fact]
+        public async Task AttachmentGalleryShowsOnlyImagesThatMatchTheMasks()
+        {
+            var pageName = await CreatePageWithAttachments(("Screenshot 1.png", "image/png"), ("screenshot-2.JPG", "image/jpeg"),
+                ("photo.png", "image/png"), ("Screenshot notes.txt", "text/plain"));
+            var navigation = TwNavigation.Clean(pageName);
+
+            var all = await fixture.WikiTransform(pageName, "##AttachmentGallery()");
+            Assert.Empty(all.Errors);
+            Assert.Equal(3, all.HtmlResult.Split("<figure").Length - 1);
+            Assert.DoesNotContain("notes", all.HtmlResult);
+
+            var masked = await fixture.WikiTransform(pageName, "##AttachmentGallery(\"Screenshot*\", :showNames=false)");
+            Assert.Empty(masked.Errors);
+            Assert.Equal(2, masked.HtmlResult.Split("<figure").Length - 1);
+            Assert.Contains($"<a href=\"/Page/Image/{navigation}/screenshot_1_png", masked.HtmlResult);
+            Assert.DoesNotContain("photo", masked.HtmlResult);
+            Assert.DoesNotContain("<figcaption>", masked.HtmlResult);
+
+            var several = await fixture.WikiTransform(pageName, "##AttachmentGallery(photo.???, *.jpg)");
+            Assert.Equal(2, several.HtmlResult.Split("<figure").Length - 1);
+
+            var none = await fixture.WikiTransform(pageName, "##AttachmentGallery(Missing*)");
+            Assert.Empty(none.Errors);
+            Assert.Contains("No images found.", none.HtmlResult);
+        }
+
+        [Fact]
+        public async Task AttachmentCarouselShowsOnlyImagesThatMatchTheMasks()
+        {
+            var pageName = await CreatePageWithAttachments(("Screenshot 1.png", "image/png"), ("screenshot-2.JPG", "image/jpeg"),
+                ("photo.png", "image/png"), ("Screenshot notes.txt", "text/plain"));
+            var navigation = TwNavigation.Clean(pageName);
+
+            var all = await fixture.WikiTransform(pageName, "##AttachmentCarousel()");
+            Assert.Empty(all.Errors);
+            Assert.Equal(3, all.HtmlResult.Split("class=\"carousel-item").Length - 1);
+            Assert.DoesNotContain("notes", all.HtmlResult);
+
+            var masked = await fixture.WikiTransform(pageName, "##AttachmentCarousel(\"Screenshot*\", :showNames=false)");
+            Assert.Empty(masked.Errors);
+            Assert.Equal(2, masked.HtmlResult.Split("class=\"carousel-item").Length - 1);
+            Assert.Contains($"<a href=\"/Page/Image/{navigation}/screenshot_1_png", masked.HtmlResult);
+            Assert.DoesNotContain("photo", masked.HtmlResult);
+            Assert.DoesNotContain("tw-carousel-name", masked.HtmlResult);
+            Assert.Equal(2, masked.HtmlResult.Split("data-bs-slide-to=").Length - 1);
+
+            var several = await fixture.WikiTransform(pageName, "##AttachmentCarousel(photo.???, *.jpg)");
+            Assert.Equal(2, several.HtmlResult.Split("class=\"carousel-item").Length - 1);
+
+            var none = await fixture.WikiTransform(pageName, "##AttachmentCarousel(Missing*)");
+            Assert.Empty(none.Errors);
+            Assert.Contains("No images found.", none.HtmlResult);
+        }
+
+        [Fact]
+        public async Task RenamingAnAttachmentKeepsItsContentAndRefusesNamesInUse()
+        {
+            var pageName = await CreatePageWithAttachments(("before.png", "image/png"), ("taken.png", "image/png"));
+            var navigation = TwNavigation.Clean(pageName);
+            var repository = fixture.Artifacts.DatabaseManager.PageRepository;
+
+            Assert.Equal(TwRenameAttachmentResult.NameInUse, await repository.RenamePageAttachment(navigation, "before_png", "Taken.png"));
+            Assert.Equal(TwRenameAttachmentResult.NotFound, await repository.RenamePageAttachment(navigation, "missing_png", "new.png"));
+            Assert.Equal(TwRenameAttachmentResult.Renamed, await repository.RenamePageAttachment(navigation, "before_png", "After Rename.png"));
+
+            Assert.Null(await repository.GetPageFileAttachmentInfoByPageNavigationPageRevisionAndFileNavigation(navigation, "before_png"));
+            var renamed = await repository.GetPageFileAttachmentByPageNavigationFileRevisionAndFileNavigation(navigation, "after_rename_png");
+            Assert.NotNull(renamed);
+            Assert.Equal("After Rename.png", renamed.Name);
+            Assert.Equal([1, 2, 3], renamed.Data);
+
+            //Only the case of the name changes, which is not a conflict with itself.
+            Assert.Equal(TwRenameAttachmentResult.Renamed, await repository.RenamePageAttachment(navigation, "after_rename_png", "after rename.png"));
+        }
+
+        [Fact]
         public async Task VideoIsAPlayerThatStreamsTheAttachment()
         {
             var pageName = await CreatePageWithAttachments(("clip.mp4", "video/mp4"), ("still.png", "image/png"));
