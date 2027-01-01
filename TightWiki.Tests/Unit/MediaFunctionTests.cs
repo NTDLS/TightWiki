@@ -202,6 +202,18 @@ namespace TightWiki.Tests.Unit
         }
 
         [Fact]
+        public async Task CompareLaysTheSecondImageUnderTheFirst()
+        {
+            var pageName = await CreatePageWithAttachments(("old.png", "image/png"), ("new.png", "image/png"));
+
+            var result = await fixture.WikiTransform(pageName, "{{Compare\r\nold.png\r\nnew.png\r\n}}");
+
+            Assert.Empty(result.Errors);
+            Assert.Matches("tw-compare-after\" src=\"[^\"]*/new_png\"", result.HtmlResult);
+            Assert.Matches("tw-compare-before\" src=\"[^\"]*/old_png\"", result.HtmlResult);
+        }
+
+        [Fact]
         public async Task ScopeFunctionsAcceptOptions()
         {
             var pageName = await CreatePageWithAttachments(("real.png", "image/png"));

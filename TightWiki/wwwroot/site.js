@@ -112,6 +112,51 @@
         dialog.showModal();
     });
 
+    //The divider of a {{Compare}} follows its slider.
+    document.addEventListener('input', function (event) {
+        const compare = event.target.closest('.tw-compare');
+        if (compare) {
+            compare.style.setProperty('--tw-compare', event.target.value + '%');
+        }
+    });
+
+    //{{Tabs}} get a button for each of their tabs, and show one tab at a time.
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.tw-tabs').forEach(function (container) {
+            const tabs = Array.from(container.querySelectorAll(':scope > .tw-tab'));
+            if (tabs.length === 0) {
+                return;
+            }
+
+            const list = document.createElement('ul');
+            list.className = 'nav nav-tabs';
+
+            function select(selected) {
+                tabs.forEach(function (tab, index) {
+                    tab.hidden = index !== selected;
+                    list.children[index].firstChild.classList.toggle('active', index === selected);
+                    list.children[index].firstChild.setAttribute('aria-pressed', index === selected);
+                });
+            }
+
+            tabs.forEach(function (tab, index) {
+                const item = document.createElement('li');
+                item.className = 'nav-item';
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'nav-link';
+                button.textContent = tab.dataset.title;
+                button.addEventListener('click', function () { select(index); });
+                item.appendChild(button);
+                list.appendChild(item);
+            });
+
+            container.prepend(list);
+            container.classList.add('tw-ready');
+            select(0);
+        });
+    });
+
     //Success messages dismiss themselves after a few seconds.
     document.addEventListener('DOMContentLoaded', function () {
         setTimeout(function () {

@@ -103,6 +103,121 @@ namespace TightWiki.Plugin.Default.StandardFunctions
             return images.Count == 0 ? NoImages(state) : RenderCarousel(state, images, height, showNames);
         }
 
+        [TwScopeFunctionPlugin("Compare", "Lays one image over another with a divider that can be dragged, to compare the two.")]
+        public async Task<TwPluginResult> Compare(ITwEngineState state, string scopeBody,
+            bool showNames = true, int? width = null)
+        {
+            var images = await GetNamedImages(state, scopeBody);
+            if (images.Count != 2)
+            {
+                throw new Exception("Compare needs two images, one per line");
+            }
+
+            var before = WebUtility.HtmlEncode(images[0].Description);
+            var after = WebUtility.HtmlEncode(images[1].Description);
+
+            var html = new StringBuilder($"<div class=\"tw-compare\"{(width > 0 ? $" style=\"width: {width}px\"" : string.Empty)}>");
+            html.Append($"<img class=\"tw-compare-after\" src=\"{images[1].Link}\" alt=\"{after}\" />");
+            html.Append($"<img class=\"tw-compare-before\" src=\"{images[0].Link}\" alt=\"{before}\" />");
+            if (showNames)
+            {
+                html.Append($"<span class=\"tw-compare-label tw-compare-label-before\">{before}</span>");
+                html.Append($"<span class=\"tw-compare-label tw-compare-label-after\">{after}</span>");
+            }
+            html.Append("<input type=\"range\" min=\"0\" max=\"100\" value=\"50\" aria-label=\"Comparison divider\" /></div>");
+
+            return AsWritten(html.ToString());
+        }
+
+        [TwScopeFunctionPlugin("Tiles", "Shows a grid of clickable tiles, one \"image | title | text | link\" per line.")]
+        public async Task<TwPluginResult> Tiles(ITwEngineState state, string scopeBody,
+            int size = 220)
+        {
+            var html = new StringBuilder($"<div class=\"tw-tiles\" style=\"--tw-tile-size: {Math.Clamp(size, 120, 600)}px\">");
+
+            foreach (var line in scopeBody.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var fields = ScopeFunctions.LayoutFunctions.SplitFields(line);
+                string Field(int index) => index < fields.Length ? fields[index] : string.Empty;
+
+                var image = AsTyped(state, Field(0));
+                var link = AsTyped(state, Field(3));
+
+                var tag = link.Length > 0 ? "a" : "div";
+                html.Append($"<{tag} class=\"tw-tile\"{(link.Length > 0 ? $" href=\"{WebUtility.HtmlEncode(LinkUrl(state, link))}\"" : string.Empty)}>");
+                if (image.Length > 0)
+                {
+                    html.Append($"<img src=\"{WebUtility.HtmlEncode(await ImageSource(state, image))}\" alt=\"\" loading=\"lazy\" />");
+                }
+                if (Field(1).Length > 0) html.Append($"<span class=\"tw-tile-title\">{Field(1)}</span>");
+                if (Field(2).Length > 0) html.Append($"<span class=\"tw-tile-text\">{Field(2)}</span>");
+                html.Append($"</{tag}>");
+            }
+
+            html.Append("</div>");
+            return AsWritten(html.ToString());
+        }
+
+        [TwScopeFunctionPlugin("Hero", "A wide banner image with a title, the block's text and an optional button over it.")]
+        public async Task<TwPluginResult> Hero(ITwEngineState state, string scopeBody,
+            string name, string? titleText = null, string? buttonText = null, string? link = null, int height = 320)
+        {
+            var source = WebUtility.HtmlEncode(await ImageSource(state, AsTyped(state, name)));
+
+            var html = new StringBuilder($"<div class=\"tw-hero\" style=\"min-height: {Math.Clamp(height, 150, 900)}px\">");
+            html.Append($"<img src=\"{source}\" alt=\"\" /><div class=\"tw-hero-content\">");
+            if (!string.IsNullOrEmpty(titleText)) html.Append($"<div class=\"tw-hero-title\">{titleText}</div>");
+            if (scopeBody.Length > 0) html.Append($"<div class=\"tw-hero-text\">{scopeBody.Replace("\n", "<br />")}</div>");
+
+            var target = AsTyped(state, link ?? string.Empty);
+            if (!string.IsNullOrEmpty(buttonText) && target.Length > 0)
+            {
+                html.Append($"<a class=\"btn btn-primary btn-lg\" href=\"{WebUtility.HtmlEncode(LinkUrl(state, target))}\">{buttonText}</a>");
+            }
+
+            html.Append("</div></div>");
+            return AsWritten(html.ToString());
+        }
+
+        /// <summary>
+        /// The text of a file or page name as the author typed it, with any literals swapped back in.
+        /// </summary>
+        private static string AsTyped(ITwEngineState state, string value)
+        {
+            var text = new TwString(value);
+            state.SwapInStoredMatches(text, true);
+            return text.ToString().Trim().Trim('"').Trim();
+        }
+
+        private static bool IsWebAddress(string value)
+            => value.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || value.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// A link is a web address or the name of a wiki page.
+        /// </summary>
+        private static string LinkUrl(ITwEngineState state, string link)
+            => IsWebAddress(link) ? link : $"{state.Engine.WikiConfiguration.BasePath}/{TwNavigation.Clean(link)}";
+
+        /// <summary>
+        /// An image is a web address or an attached image, named as for ##Image.
+        /// </summary>
+        private static async Task<string> ImageSource(ITwEngineState state, string name)
+        {
+            if (IsWebAddress(name))
+            {
+                return name;
+            }
+
+            var attachment = await ResolveAttachment(state, name);
+            if (attachment.Info == null || !attachment.Info.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new Exception($"Image not found [{name}]");
+            }
+
+            return ImageUrl(state, attachment.PageNavigation, attachment.FileNavigation, attachment.PageRevision);
+        }
+
         /// <summary>
         /// The images named in the body of a scope function, one per line and in that order. Each is named as for
         ///  ##Image: "file.png" on this page, or "Page Name/file.png" on another page.
