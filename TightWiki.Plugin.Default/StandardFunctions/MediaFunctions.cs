@@ -70,27 +70,7 @@ namespace TightWiki.Plugin.Default.StandardFunctions
                 return NoImages(state);
             }
 
-            size = Math.Clamp(size, 80, 600);
-
-            var html = new StringBuilder($"<div class=\"tw-gallery\" style=\"--tw-gallery-size: {size}px\">");
-            foreach (var image in images)
-            {
-                var link = $"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{navigation}/{image.FileNavigation}"
-                    + (revision != null ? $"/{revision}" : string.Empty);
-                var name = WebUtility.HtmlEncode(Describe(image));
-
-                //The thumbnails are twice the size of their boxes so they stay sharp on high density screens.
-                html.Append($"<figure class=\"tw-gallery-item\"><a href=\"{WebUtility.HtmlEncode(link)}\" target=\"_blank\" title=\"{name}\">"
-                    + $"<img src=\"{WebUtility.HtmlEncode($"{link}?MaxWidth={size * 2}")}\" alt=\"{name}\" loading=\"lazy\" /></a>");
-                if (showNames)
-                {
-                    html.Append($"<figcaption>{name}</figcaption>");
-                }
-                html.Append("</figure>");
-            }
-            html.Append("</div>");
-
-            return new TwPluginResult(html.ToString());
+            return RenderGallery(images.Select(o => (ImageUrl(state, navigation, o.FileNavigation, revision), Describe(o))).ToList(), size, showNames);
         }
 
         [TwStandardFunctionPlugin("AttachmentCarousel", "Displays a carousel of the images attached to a page, optionally only those whose names match a mask.")]
@@ -104,15 +84,101 @@ namespace TightWiki.Plugin.Default.StandardFunctions
                 return NoImages(state);
             }
 
+            return RenderCarousel(state, images.Select(o => (ImageUrl(state, navigation, o.FileNavigation, revision), Describe(o))).ToList(), height, showNames);
+        }
+
+        [TwScopeFunctionPlugin("Gallery", "Displays a gallery of the images named in its body, one per line.")]
+        public async Task<TwPluginResult> Gallery(ITwEngineState state, string scopeBody,
+            int size = 200, bool showNames = true)
+        {
+            var images = await GetNamedImages(state, scopeBody);
+            return images.Count == 0 ? NoImages(state) : RenderGallery(images, size, showNames);
+        }
+
+        [TwScopeFunctionPlugin("Carousel", "Displays a carousel of the images named in its body, one per line.")]
+        public async Task<TwPluginResult> Carousel(ITwEngineState state, string scopeBody,
+            int height = 400, bool showNames = true)
+        {
+            var images = await GetNamedImages(state, scopeBody);
+            return images.Count == 0 ? NoImages(state) : RenderCarousel(state, images, height, showNames);
+        }
+
+        /// <summary>
+        /// The images named in the body of a scope function, one per line and in that order. Each is named as for
+        ///  ##Image: "file.png" on this page, or "Page Name/file.png" on another page.
+        /// </summary>
+        private static async Task<List<(string Link, string Description)>> GetNamedImages(ITwEngineState state, string scopeBody)
+        {
+            var body = new TwString(scopeBody);
+            state.SwapInStoredMatches(body, true);
+            state.SwapInLineBreaks(body, "\n");
+
+            var images = new List<(string Link, string Description)>();
+            var notImages = new List<string>();
+
+            foreach (var line in body.ToString().Split('\n'))
+            {
+                var name = line.Trim().Trim('"').Trim();
+                if (name.Length == 0)
+                {
+                    continue;
+                }
+
+                var attachment = await ResolveAttachment(state, name);
+                if (attachment.Info == null || !attachment.Info.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                {
+                    notImages.Add(name);
+                    continue;
+                }
+
+                images.Add((ImageUrl(state, attachment.PageNavigation, attachment.FileNavigation, attachment.PageRevision), Describe(attachment.Info)));
+            }
+
+            if (notImages.Count > 0)
+            {
+                throw new Exception($"Image not found [{string.Join(", ", notImages)}]");
+            }
+
+            return images;
+        }
+
+        private static string ImageUrl(ITwEngineState state, string pageNavigation, string fileNavigation, int? pageRevision)
+            => $"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{pageNavigation}/{fileNavigation}"
+            + (pageRevision != null ? $"/{pageRevision}" : string.Empty);
+
+        private static TwPluginResult RenderGallery(List<(string Link, string Description)> images, int size, bool showNames)
+        {
+            size = Math.Clamp(size, 80, 600);
+
+            var html = new StringBuilder($"<div class=\"tw-gallery\" style=\"--tw-gallery-size: {size}px\">");
+            foreach (var (link, description) in images)
+            {
+                var name = WebUtility.HtmlEncode(description);
+
+                //The thumbnails are twice the size of their boxes so they stay sharp on high density screens.
+                html.Append($"<figure class=\"tw-gallery-item\"><a href=\"{WebUtility.HtmlEncode(link)}\" target=\"_blank\" title=\"{name}\">"
+                    + $"<img src=\"{WebUtility.HtmlEncode($"{link}?MaxWidth={size * 2}")}\" alt=\"{name}\" loading=\"lazy\" /></a>");
+                if (showNames)
+                {
+                    html.Append($"<figcaption>{name}</figcaption>");
+                }
+                html.Append("</figure>");
+            }
+            html.Append("</div>");
+
+            return AsWritten(html.ToString());
+        }
+
+        private static TwPluginResult RenderCarousel(ITwEngineState state, List<(string Link, string Description)> images, int height, bool showNames)
+        {
             var id = state.GetNextTagMarker("Carousel");
             var slides = new StringBuilder();
             var thumbnails = new StringBuilder();
 
             for (int i = 0; i < images.Count; i++)
             {
-                var link = $"{state.Engine.WikiConfiguration.BasePath}/Page/Image/{navigation}/{images[i].FileNavigation}"
-                    + (revision != null ? $"/{revision}" : string.Empty);
-                var name = WebUtility.HtmlEncode(Describe(images[i]));
+                var link = images[i].Link;
+                var name = WebUtility.HtmlEncode(images[i].Description);
                 var active = i == 0 ? " active" : string.Empty;
 
                 slides.Append($"<div class=\"carousel-item{active}\"><a href=\"{WebUtility.HtmlEncode(link)}\" target=\"_blank\">"
@@ -150,7 +216,7 @@ namespace TightWiki.Plugin.Default.StandardFunctions
             }
             html.Append("</div>");
 
-            return new TwPluginResult(html.ToString());
+            return AsWritten(html.ToString());
         }
 
         /// <summary>
@@ -182,9 +248,16 @@ namespace TightWiki.Plugin.Default.StandardFunctions
         private static string Describe(TwPageFileAttachmentInfo image)
             => string.IsNullOrWhiteSpace(image.Caption) ? image.Name : image.Caption;
 
+        /// <summary>
+        /// A result that is shown as it is. File names and captions can contain characters that would otherwise be
+        ///  taken for wiki markup.
+        /// </summary>
+        private static TwPluginResult AsWritten(string html)
+            => new(html) { Instructions = [TwResultInstruction.DisallowNestedProcessing] };
+
         private static TwPluginResult NoImages(ITwEngineState state)
         {
-            return new TwPluginResult($"<div class=\"text-muted fst-italic\">{WebUtility.HtmlEncode(state.Localizer["No images found."].Value)}</div>");
+            return AsWritten($"<div class=\"text-muted fst-italic\">{WebUtility.HtmlEncode(state.Localizer["No images found."].Value)}</div>");
         }
 
         /// <summary>

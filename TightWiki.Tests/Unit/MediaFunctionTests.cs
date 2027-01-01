@@ -157,6 +157,62 @@ namespace TightWiki.Tests.Unit
             Assert.DoesNotContain("<iframe", result.HtmlResult);
         }
 
+        [Theory]
+        [InlineData("Gallery", "class=\"tw-gallery-item\"")]
+        [InlineData("Carousel", "class=\"carousel-item")]
+        public async Task ScopeFunctionsShowTheNamedImagesInOrder(string function, string itemMarker)
+        {
+            var other = await CreatePageWithAttachments(("far.png", "image/png"));
+            var pageName = await CreatePageWithAttachments(("b__two__.png", "image/png"), ("a one.png", "image/png"), ("unused.png", "image/png"));
+            var navigation = TwNavigation.Clean(pageName);
+            await fixture.Artifacts.DatabaseManager.PageRepository.SetPageAttachmentCaption(TwNavigation.Clean(other), "far_png", "Far away");
+
+            var result = await fixture.WikiTransform(pageName, $"{{{{{function}\r\n#{{b__two__.png}}#\r\n\r\n  \"a one.png\"\r\n{other}/far.png\r\n}}}}");
+
+            Assert.Empty(result.Errors);
+            var html = result.HtmlResult;
+            Assert.Equal(3, html.Split(itemMarker).Length - 1);
+            Assert.DoesNotContain("unused", html);
+            Assert.Contains("b__two__.png", html);
+            Assert.Contains("Far away", html);
+            Assert.True(html.IndexOf($"/Page/Image/{navigation}/b__two___png") < html.IndexOf($"/Page/Image/{navigation}/a_one_png"));
+            Assert.True(html.IndexOf($"/Page/Image/{navigation}/a_one_png") < html.IndexOf($"/Page/Image/{TwNavigation.Clean(other)}/far_png"));
+        }
+
+        [Fact]
+        public async Task ScopeFunctionsReportImagesThatDoNotExist()
+        {
+            var pageName = await CreatePageWithAttachments(("real.png", "image/png"), ("notes.txt", "text/plain"));
+
+            var result = await fixture.WikiTransform(pageName, "{{Gallery\r\nreal.png\r\nmissing.png\r\nnotes.txt\r\n}}");
+
+            Assert.Contains(result.Errors, o => o.Contains("missing.png, notes.txt"));
+        }
+
+        [Theory]
+        [InlineData("Gallery")]
+        [InlineData("Carousel")]
+        public async Task ScopeFunctionsInCodeBlocksAreShownNotRun(string function)
+        {
+            var result = await fixture.WikiTransform("Media Code Test", $"{{{{Code(wiki)\r\n{{{{{function}\r\nimage1.png\r\n}}}}\r\n}}}}");
+
+            Assert.Empty(result.Errors);
+            Assert.Contains($"{{{{{function}", result.HtmlResult);
+            Assert.Contains("image1.png", result.HtmlResult);
+        }
+
+        [Fact]
+        public async Task ScopeFunctionsAcceptOptions()
+        {
+            var pageName = await CreatePageWithAttachments(("real.png", "image/png"));
+
+            var result = await fixture.WikiTransform(pageName, "{{Gallery(:size=300, :showNames=false)\r\nreal.png\r\n}}");
+
+            Assert.Empty(result.Errors);
+            Assert.Contains("--tw-gallery-size: 300px", result.HtmlResult);
+            Assert.DoesNotContain("<figcaption>", result.HtmlResult);
+        }
+
         [Fact]
         public async Task RenamingAnAttachmentKeepsItsContentAndRefusesNamesInUse()
         {

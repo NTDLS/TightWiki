@@ -2,6 +2,7 @@ SELECT
 	PF.[Id] as [Id],
 	PF.[PageId] as [PageId],
 	PF.[Name] as [Name],
+	PF.[Caption] as [Caption],
 	PFR.[ContentType] as [ContentType],
 	PFR.[Size] as [Size],
 	PF.[CreatedDate] as [CreatedDate]
