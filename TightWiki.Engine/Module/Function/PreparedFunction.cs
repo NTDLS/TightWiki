@@ -90,13 +90,14 @@ namespace TightWiki.Engine.Module.Function
                 }
                 else if (type.IsArray)
                 {
-                    //Swallow up all remaining arguments and pass them as an array.
+                    //Swallow up all remaining arguments, up to the first one passed by name, and pass them as an array.
 
                     var elementType = param.ParameterType.GetElementType().EnsureNotNull();
                     var listType = typeof(List<>).MakeGenericType(elementType);
                     var arrayValues = (IList)Activator.CreateInstance(listType)!;
 
-                    for (; givenArgIndex < parsedFunction.Arguments.Count; givenArgIndex++)
+                    for (; givenArgIndex < parsedFunction.Arguments.Count
+                        && !TryGetArgPassedByName(parsedFunction.Arguments[givenArgIndex], out _, out _); givenArgIndex++)
                     {
                         arrayValues.Add(preparedFunction.ConvertArgumentValue(param, parsedFunction.Arguments[givenArgIndex]));
                     }
@@ -112,7 +113,7 @@ namespace TightWiki.Engine.Module.Function
                 }
             }
 
-            if (givenArgIndex < descriptor.Parameters.Count && givenArgIndex < parsedFunction.Arguments.Count)
+            if (givenArgIndex < parsedFunction.Arguments.Count)
             {
                 //We still have arguments left to process, this can only mean that they were passed by name, so we need to process them as such.
                 for (; descriptorArgIndex < descriptor.Parameters.Count && givenArgIndex < parsedFunction.Arguments.Count;)
@@ -154,25 +155,9 @@ namespace TightWiki.Engine.Module.Function
 
                         //This argument was passed by name, so we now require all subsequent arguments to also be passed by name.
                     }
-                    else if (param.ParameterType.IsArray)
+                    else
                     {
-                        //Swallow up all remaining arguments and pass them as an array.
-                        var elementType = param.ParameterType.GetElementType().EnsureNotNull();
-                        var listType = typeof(List<>).MakeGenericType(elementType);
-                        var arrayValues = (IList)Activator.CreateInstance(listType)!;
-
-                        for (; givenArgIndex < parsedFunction.Arguments.Count; givenArgIndex++)
-                        {
-                            arrayValues.Add(preparedFunction.ConvertArgumentValue(param, parsedFunction.Arguments[givenArgIndex]));
-                        }
-
-                        var typedArray = Array.CreateInstance(elementType, arrayValues.Count);
-                        for (int i = 0; i < arrayValues.Count; i++)
-                        {
-                            typedArray.SetValue(arrayValues[i], i);
-                        }
-
-                        preparedFunction.Parameters.Add(new NamedParameter(param.Name.EnsureNotNull(), typedArray));
+                        throw new Exception($"Function [{descriptor.Method.Name}], the argument [{parsedFunction.Arguments[givenArgIndex]}] must be passed by name because it follows a named argument.");
                     }
                 }
             }
