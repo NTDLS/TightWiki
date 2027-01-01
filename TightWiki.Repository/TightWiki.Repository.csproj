@@ -25,6 +25,10 @@
 		<None Remove="Scripts\DetachPageRevisionAttachment.sql" />
 		<None Remove="Scripts\RenamePageFile.sql" />
 		<None Remove="Scripts\SetPageFileCaption.sql" />
+		<None Remove="Scripts\SetPageSourceHash.sql" />
+		<None Remove="Scripts\Initialization\Versions\2.46.0\^002^Pages^SourceHash.sql" />
+		<None Remove="Scripts\Initialization\Versions\2.46.0\^003^DeletedPages^SourceHash.sql" />
+		<None Remove="Scripts\Initialization\Versions\2.46.0\^004^DeletedPageRevisions^SourceHash.sql" />
 		<None Remove="Scripts\GetPageFileIdByPageNavigationAndFileNavigation.sql" />
 		<None Remove="Scripts\DoesEmailAddressExist.sql" />
 		<None Remove="Scripts\DoesProfileAccountExist.sql" />
@@ -238,6 +242,9 @@
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.45.0\^001^Config^SearchHelpExclusionConfigurationEntry.sql" />
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.46.0\^000^Pages^AttachmentCaption.sql" />
 		<EmbeddedResource Include="Scripts\Initialization\Versions\2.46.0\^001^DeletedPages^AttachmentCaption.sql" />
+		<EmbeddedResource Include="Scripts\Initialization\Versions\2.46.0\^002^Pages^SourceHash.sql" />
+		<EmbeddedResource Include="Scripts\Initialization\Versions\2.46.0\^003^DeletedPages^SourceHash.sql" />
+		<EmbeddedResource Include="Scripts\Initialization\Versions\2.46.0\^004^DeletedPageRevisions^SourceHash.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionSummaryByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionsByNamespaceByUserId.sql" />
 		<EmbeddedResource Include="Scripts\GetContributionLeaderboardPaged.sql" />
@@ -312,6 +319,7 @@
 		<EmbeddedResource Include="Scripts\DetachPageRevisionAttachment.sql" />
 		<EmbeddedResource Include="Scripts\RenamePageFile.sql" />
 		<EmbeddedResource Include="Scripts\SetPageFileCaption.sql" />
+		<EmbeddedResource Include="Scripts\SetPageSourceHash.sql" />
 		<EmbeddedResource Include="Scripts\GetPageFileIdByPageNavigationAndFileNavigation.sql" />
 		<EmbeddedResource Include="Scripts\DoesEmailAddressExist.sql" />
 		<EmbeddedResource Include="Scripts\DoesProfileAccountExist.sql" />

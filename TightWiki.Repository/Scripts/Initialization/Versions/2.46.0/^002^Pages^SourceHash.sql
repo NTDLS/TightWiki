@@ -1,0 +1,1 @@
+ALTER TABLE PageRevision ADD COLUMN SourceHash TEXT NULL;

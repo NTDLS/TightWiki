@@ -1504,6 +1504,14 @@ namespace TightWiki.Repository
             return TwRenameAttachmentResult.Renamed;
         }
 
+        public async Task SetPageSourceHash(int pageId, int revision, string? sourceHash)
+        {
+            await PagesFactory.ExecuteAsync("SetPageSourceHash.sql",
+                new { PageId = pageId, Revision = revision, SourceHash = string.IsNullOrWhiteSpace(sourceHash) ? null : sourceHash.Trim() });
+
+            await FlushPageCache(pageId);
+        }
+
         public async Task<bool> SetPageAttachmentCaption(string pageNavigation, string fileNavigation, string? caption)
         {
             var pageFileId = await PagesFactory.QuerySingleOrDefaultAsync<int?>("GetPageFileIdByPageNavigationAndFileNavigation.sql",

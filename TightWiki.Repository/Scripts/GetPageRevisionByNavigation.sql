@@ -7,6 +7,7 @@ SELECT
 	PR.ChangeSummary,
 	P.Revision as MostCurrentRevision,
 	P.Navigation,
+	PR.SourceHash,
 	P.CreatedByUserId,
 	P.CreatedDate,
 	PR.ModifiedByUserId,
