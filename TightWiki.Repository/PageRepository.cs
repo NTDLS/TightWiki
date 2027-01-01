@@ -1406,10 +1406,14 @@ namespace TightWiki.Repository
         #region Tags.
 
         public async Task<List<TwTagAssociation>> GetAssociatedTags(string tag)
+            => await GetAssociatedTags(tag, null);
+
+        public async Task<List<TwTagAssociation>> GetAssociatedTags(string? tag, string? namespaceName)
         {
             var param = new
             {
-                @Tag = tag
+                Tag = string.IsNullOrWhiteSpace(tag) ? null : TwNavigation.Clean(tag),
+                Namespace = string.IsNullOrWhiteSpace(namespaceName) ? null : namespaceName.Trim()
             };
 
             return await PagesFactory.QueryAsync<TwTagAssociation>("GetAssociatedTags.sql", param);

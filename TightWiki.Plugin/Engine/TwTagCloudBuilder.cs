@@ -16,8 +16,15 @@ namespace TightWiki.Plugin.Engine
         /// representation of the importance of each page in the search results.
         /// </summary>
         public static async Task<string> Build(ITwPageRepository pageRepository, string basePath, string seedTag, int? maxCount)
+            => await Build(pageRepository, basePath, seedTag, maxCount, null);
+
+        /// <summary>
+        /// Builds the cloud of the tags that appear together with <paramref name="seedTag"/>, or of all tags when it is
+        /// empty. When <paramref name="namespaceName"/> is given, only the pages of that namespace are counted.
+        /// </summary>
+        public static async Task<string> Build(ITwPageRepository pageRepository, string basePath, string? seedTag, int? maxCount, string? namespaceName)
         {
-            var tags = (await pageRepository.GetAssociatedTags(seedTag))
+            var tags = (await pageRepository.GetAssociatedTags(seedTag, namespaceName))
                 .OrderByDescending(o => o.PageCount)
                 .ToList();
 
@@ -38,7 +45,7 @@ namespace TightWiki.Plugin.Engine
 
             var html = new StringBuilder();
 
-            html.Append("<div class=\"text-center lh-sm\">");
+            html.Append(CloudStart);
 
             foreach (var tag in tags)
             {
@@ -47,23 +54,30 @@ namespace TightWiki.Plugin.Engine
 
                 string tierClass = GetTierClass(tag.PageCount, minPageCount, maxPageCount);
 
-                html.Append(
-                    $"<a href=\"{url}\" class=\"badge rounded-pill  border text-decoration-none text-reset me-1 mb-1 {tierClass}\">{encodedTag}</a>");
+                html.Append(Pill(url, encodedTag, tierClass));
             }
 
-            html.Append("</div>");
+            html.Append(CloudEnd);
 
             return html.ToString();
         }
 
-        private static string GetTierClass(int pageCount, int minPageCount, int maxPageCount)
+        /// <summary>The markup shared by the tag cloud and the search cloud.</summary>
+        internal const string CloudStart = "<div class=\"text-center lh-sm\">";
+        internal const string CloudEnd = "</div>";
+
+        internal static string Pill(string url, string encodedText, string tierClass)
+            => $"<a href=\"{url}\" class=\"badge rounded-pill  border text-decoration-none text-reset me-1 mb-1 {tierClass}\">{encodedText}</a>";
+
+        /// <summary>The size of an item by where its weight falls between the lowest and highest of the cloud.</summary>
+        internal static string GetTierClass(double weight, double minWeight, double maxWeight)
         {
-            if (maxPageCount <= minPageCount)
+            if (maxWeight <= minWeight)
             {
                 return "fs-6";
             }
 
-            double normalized = (double)(pageCount - minPageCount) / (maxPageCount - minPageCount);
+            double normalized = (weight - minWeight) / (maxWeight - minWeight);
 
             return normalized switch
             {

@@ -361,6 +361,12 @@ namespace TightWiki.Plugin.Interfaces.Repository
         Task<List<TwTagAssociation>> GetAssociatedTags(string tag);
 
         /// <summary>
+        /// Returns the tags that appear together with the given tag, or all tags when it is empty, most used first.
+        /// When a namespace is given, only its pages are counted.
+        /// </summary>
+        Task<List<TwTagAssociation>> GetAssociatedTags(string? tag, string? namespaceName);
+
+        /// <summary>
         /// Returns page metadata for all pages belonging to any of the specified namespaces.
         /// </summary>
         Task<List<TwPage>> GetPageInfoByNamespaces(List<string> namespaces);

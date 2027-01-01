@@ -34,37 +34,25 @@ namespace TightWiki.Plugin.Engine
                 pages = pages.Take((int)maxCount).ToList();
             }
 
-            int pageCount = pages.Count;
-            int fontSize = 7;
-            int sizeStep = (pageCount > fontSize ? pageCount : (fontSize * 2)) / fontSize;
-            int pageIndex = 0;
-
-            var pageList = new List<TwTagCloudItem>();
-
-            foreach (var page in pages)
+            if (pages.Count == 0)
             {
-                pageList.Add(new TwTagCloudItem(page.Name, pageIndex, "<font size=\"" + fontSize + $"\"><a href=\"{basePath}/" + page.Navigation + "\">" + page.Name + "</a></font>"));
-
-                if ((pageIndex % sizeStep) == 0)
-                {
-                    fontSize--;
-                }
-
-                pageIndex++;
+                return string.Empty;
             }
+
+            var minScore = (double)pages.Min(o => o.Score);
+            var maxScore = (double)pages.Max(o => o.Score);
 
             var cloudHtml = new StringBuilder();
 
-            pageList.Sort(TwTagCloudItem.CompareItem);
+            cloudHtml.Append(TwTagCloudBuilder.CloudStart);
 
-            cloudHtml.Append("<table align=\"center\" border=\"0\" width=\"100%\"><tr><td><p align=\"justify\">");
-
-            foreach (TwTagCloudItem tag in pageList)
+            foreach (var page in pages.OrderBy(o => o.Name))
             {
-                cloudHtml.Append(tag.HTML + "&nbsp; ");
+                cloudHtml.Append(TwTagCloudBuilder.Pill($"{basePath}/{page.Navigation}", System.Net.WebUtility.HtmlEncode(page.Name),
+                    TwTagCloudBuilder.GetTierClass((double)page.Score, minScore, maxScore)));
             }
 
-            cloudHtml.Append("</p></td></tr></table>");
+            cloudHtml.Append(TwTagCloudBuilder.CloudEnd);
 
             return cloudHtml.ToString();
         }

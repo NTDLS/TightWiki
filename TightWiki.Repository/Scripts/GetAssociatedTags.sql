@@ -1,16 +1,16 @@
 SELECT
-	MAX([Extent].Tag) as Tag,
-	[Extent].Navigation,
-	Count(DISTINCT [Extent].PageId) as [PageCount]
+	MAX(PT.Tag) as Tag,
+	PT.Navigation,
+	Count(DISTINCT PT.PageId) as [PageCount]
 FROM
-	PageTag as [Root]
-INNER JOIN PageTag as [Interm]
-	ON [Interm].Navigation = [Root].Navigation
-	AND [Interm].[PageId] = [Root].[PageId]
-INNER JOIN PageTag as [Extent]
-	ON [Extent].[PageId] = [Interm].[PageId]
+	PageTag as PT
+INNER JOIN [Page] as P
+	ON P.Id = PT.PageId
 WHERE
-	[Root].Navigation = @Tag
+	(@Tag IS NULL OR PT.PageId IN (SELECT PageId FROM PageTag WHERE Navigation = @Tag))
+	AND (@Namespace IS NULL OR P.[Namespace] = @Namespace COLLATE NOCASE)
 GROUP BY
-	[Extent].Navigation
-LIMIT 100;
+	PT.Navigation
+ORDER BY
+	[PageCount] DESC,
+	PT.Navigation;

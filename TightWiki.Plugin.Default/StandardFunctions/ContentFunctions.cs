@@ -69,11 +69,11 @@ namespace TightWiki.Plugin.Default.StandardFunctions
             return new TwPluginResult(html.ToString());
         }
 
-        [TwStandardFunctionPlugin("TagCloud", "Displays a tag cloud for the specified page tag.")]
+        [TwStandardFunctionPlugin("TagCloud", "Displays a cloud of the tags related to a page tag, or of all tags, optionally only of one namespace.")]
         public async Task<TwPluginResult> TagCloud(ITwEngineState state,
-            string pageTag, int top = 1000)
+            string? pageTag = null, int top = 1000, string? @namespace = null)
         {
-            string html = await TwTagCloudBuilder.Build(state.Engine.DatabaseManager.PageRepository, state.Engine.WikiConfiguration.BasePath, pageTag, top);
+            string html = await TwTagCloudBuilder.Build(state.Engine.DatabaseManager.PageRepository, state.Engine.WikiConfiguration.BasePath, pageTag, top, @namespace);
             return new TwPluginResult(html);
         }
 
