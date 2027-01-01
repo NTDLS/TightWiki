@@ -75,7 +75,7 @@ namespace TightWiki.Plugin.Default.StandardFunctions
 
         [TwStandardFunctionPlugin("AttachmentCarousel", "Displays a carousel of the images attached to a page, optionally only those whose names match a mask.")]
         public async Task<TwPluginResult> AttachmentCarousel(ITwEngineState state,
-            string[]? masks = null, int height = 400, bool showNames = true, string? pageName = null)
+            string[]? masks = null, int height = 400, bool showNames = true, string? pageName = null, bool auto = false)
         {
             var (navigation, revision, images) = await GetAttachedImages(state, masks, pageName);
 
@@ -84,7 +84,7 @@ namespace TightWiki.Plugin.Default.StandardFunctions
                 return NoImages(state);
             }
 
-            return RenderCarousel(state, images.Select(o => (ImageUrl(state, navigation, o.FileNavigation, revision), Describe(o))).ToList(), height, showNames);
+            return RenderCarousel(state, images.Select(o => (ImageUrl(state, navigation, o.FileNavigation, revision), Describe(o))).ToList(), height, showNames, auto);
         }
 
         [TwScopeFunctionPlugin("Gallery", "Displays a gallery of the images named in its body, one per line.")]
@@ -97,10 +97,10 @@ namespace TightWiki.Plugin.Default.StandardFunctions
 
         [TwScopeFunctionPlugin("Carousel", "Displays a carousel of the images named in its body, one per line.")]
         public async Task<TwPluginResult> Carousel(ITwEngineState state, string scopeBody,
-            int height = 400, bool showNames = true)
+            int height = 400, bool showNames = true, bool auto = false)
         {
             var images = await GetNamedImages(state, scopeBody);
-            return images.Count == 0 ? NoImages(state) : RenderCarousel(state, images, height, showNames);
+            return images.Count == 0 ? NoImages(state) : RenderCarousel(state, images, height, showNames, auto);
         }
 
         [TwScopeFunctionPlugin("Compare", "Lays one image over another with a divider that can be dragged, to compare the two.")]
@@ -284,7 +284,7 @@ namespace TightWiki.Plugin.Default.StandardFunctions
             return AsWritten(html.ToString());
         }
 
-        private static TwPluginResult RenderCarousel(ITwEngineState state, List<(string Link, string Description)> images, int height, bool showNames)
+        private static TwPluginResult RenderCarousel(ITwEngineState state, List<(string Link, string Description)> images, int height, bool showNames, bool auto)
         {
             var id = state.GetNextTagMarker("Carousel");
             var slides = new StringBuilder();
@@ -310,7 +310,10 @@ namespace TightWiki.Plugin.Default.StandardFunctions
 
             height = Math.Clamp(height, 150, 900);
 
-            var html = new StringBuilder($"<div id=\"{id}\" class=\"carousel slide tw-carousel\" tabindex=\"0\" style=\"--tw-carousel-height: {height}px\">");
+            //Bootstrap starts cycling when the page loads, and pauses while the pointer is over the carousel.
+            var ride = auto && images.Count > 1 ? " data-bs-ride=\"carousel\"" : string.Empty;
+
+            var html = new StringBuilder($"<div id=\"{id}\" class=\"carousel slide tw-carousel\"{ride} tabindex=\"0\" style=\"--tw-carousel-height: {height}px\">");
             html.Append($"<div class=\"tw-carousel-stage\"><div class=\"carousel-inner\">{slides}</div>");
             if (images.Count > 1)
             {

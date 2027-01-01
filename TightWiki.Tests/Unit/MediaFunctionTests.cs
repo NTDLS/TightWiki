@@ -179,6 +179,22 @@ namespace TightWiki.Tests.Unit
             Assert.True(html.IndexOf($"/Page/Image/{navigation}/a_one_png") < html.IndexOf($"/Page/Image/{TwNavigation.Clean(other)}/far_png"));
         }
 
+        [Theory]
+        [InlineData("##AttachmentCarousel()", false)]
+        [InlineData("##AttachmentCarousel(:auto=true)", true)]
+        [InlineData("{{Carousel\r\na.png\r\nb.png\r\n}}", false)]
+        [InlineData("{{Carousel(:auto=true)\r\na.png\r\nb.png\r\n}}", true)]
+        [InlineData("{{Carousel(:auto=true)\r\na.png\r\n}}", false)] //There is nothing to cycle through.
+        public async Task CarouselsCycleOnlyWhenAskedTo(string markup, bool cycles)
+        {
+            var pageName = await CreatePageWithAttachments(("a.png", "image/png"), ("b.png", "image/png"));
+
+            var result = await fixture.WikiTransform(pageName, markup);
+
+            Assert.Empty(result.Errors);
+            Assert.Equal(cycles, result.HtmlResult.Contains("data-bs-ride=\"carousel\""));
+        }
+
         [Fact]
         public async Task ScopeFunctionsReportImagesThatDoNotExist()
         {
