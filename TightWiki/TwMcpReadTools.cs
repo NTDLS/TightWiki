@@ -41,6 +41,14 @@ namespace TightWiki
             return await Read(service => service.GetPage(navigation, revision, format));
         }
 
+        [McpServerTool(Name = "get_page_errors"), Description("Renders a wiki page and returns its errors, such as invalid markup. The markup from get_page does not show them. An empty list means that the page renders without errors.")]
+        public async Task<object> GetPageErrors(
+            [Description("The navigation of the page.")] string navigation,
+            [Description("The revision to check, the current revision if omitted.")] int? revision = null)
+        {
+            return await Read(service => service.GetPageErrors(navigation, revision));
+        }
+
         [McpServerTool(Name = "get_page_revisions"), Description("Lists the revisions of a wiki page, newest first. Requires an API token.")]
         public async Task<object> GetPageRevisions(
             [Description("The navigation of the page.")] string navigation,

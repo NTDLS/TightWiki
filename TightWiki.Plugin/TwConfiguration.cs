@@ -44,9 +44,26 @@ namespace TightWiki.Plugin
         public List<TwEmoji> Emojis { get; set; } = new();
 
         /// <summary>
-        /// The small brand image displayed in the navigation bar, as a base64 string or URL.
+        /// The small brand image displayed in the navigation bar in light mode, as a base64 string or URL.
         /// </summary>
-        public string BrandImageSmall { get; set; } = string.Empty;
+        public string BrandImageLight { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The dark mode counterpart of <see cref="BrandImageLight"/>.
+        /// </summary>
+        public string BrandImageDark { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The small brand image to show in light mode, which is the dark mode one when it is the only one filled in.
+        /// </summary>
+        public string BrandImageForLightMode
+            => string.IsNullOrWhiteSpace(BrandImageLight) ? BrandImageDark : BrandImageLight;
+
+        /// <summary>
+        /// The small brand image to show in dark mode, which is the light mode one when it is the only one filled in.
+        /// </summary>
+        public string BrandImageForDarkMode
+            => string.IsNullOrWhiteSpace(BrandImageDark) ? BrandImageLight : BrandImageDark;
 
         /// <summary>
         /// Whether the brand (small brand image and wiki name) is hidden in the navigation bar.
@@ -157,6 +174,11 @@ namespace TightWiki.Plugin
         /// Indicates whether a search input is included in the navigation bar.
         /// </summary>
         public bool IncludeSearchOnNavbar { get; set; }
+
+        /// <summary>
+        /// Indicates whether the search page leaves out the pages of the wiki help namespace.
+        /// </summary>
+        public bool ExcludeWikiHelpFromSearch { get; set; }
 
         /// <summary>
         /// The number of seconds rendered pages are cached before being re-processed.

@@ -113,6 +113,18 @@ namespace TightWiki.Tests.Unit
             Assert.Contains(expected, result.HtmlResult);
         }
 
+        [Fact]
+        public async Task ErrorMessagesAreKept()
+        {
+            var session = fixture.CreateWikiSession();
+
+            var broken = await fixture.Artifacts.Engine.Transform(fixture.Artifacts.Localizer, session, "[[Home, Text, not an argument]]");
+            var valid = await fixture.Artifacts.Engine.Transform(fixture.Artifacts.Localizer, session, "[[Home, Text]]");
+
+            Assert.Contains("unknown argument \"not an argument\"", Assert.Single(broken.Errors));
+            Assert.Empty(valid.Errors);
+        }
+
         [Theory]
         //Links on a page in a namespace resolve relative to that namespace, unless prefixed with "::" for the root namespace.
         [InlineData("[[::Home]]", "<a href=\"/home\">Home</a>")]

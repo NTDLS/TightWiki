@@ -495,6 +495,11 @@ namespace TightWiki.Controllers
                     //Only pages that the user is allowed to read are listed, so this is done before paging.
                     var readablePages = await TwSearchResults.GetReadablePages(SessionState, pageRepository, usersRepository, Utility.SplitToTokens(searchString));
 
+                    if (WikiConfiguration.ExcludeWikiHelpFromSearch)
+                    {
+                        readablePages.RemoveAll(o => o.Namespace.Equals(TightWiki.Library.Constants.HelpNamespace, StringComparison.InvariantCultureIgnoreCase));
+                    }
+
                     var pageSize = Math.Max(1, await configurationRepository.Get<int>(TwConfigGroup.Customization, "Pagination Size"));
 
                     model.PaginationPageCount = (readablePages.Count + pageSize - 1) / pageSize;

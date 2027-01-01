@@ -135,6 +135,11 @@ namespace TightWiki.Plugin.Interfaces
         int ErrorCount { get; }
 
         /// <summary>
+        /// The messages of the errors encountered during wiki processing, including those of included pages.
+        /// </summary>
+        IReadOnlyList<string> Errors { get; }
+
+        /// <summary>
         /// The total number of markup matches found during wiki processing.
         /// </summary>
         int MatchCount { get; }

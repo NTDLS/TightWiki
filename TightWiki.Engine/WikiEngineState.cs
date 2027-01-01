@@ -39,6 +39,8 @@ namespace TightWiki.Engine
         /// </summary>
         public string? PageTitle { get; set; }
         public int ErrorCount { get; private set; }
+        public IReadOnlyList<string> Errors => _errors;
+        private readonly List<string> _errors = new();
         public int MatchCount { get; private set; }
         public int TransformIterations { get; private set; }
         public TimeSpan ProcessingTime { get; private set; }
@@ -108,6 +110,8 @@ namespace TightWiki.Engine
             var childState = new WikiEngineState(Logger, Engine, Localizer, Session, page, revision, OmitMatches.ToArray(), NestDepth + 1);
 
             var childResult = await childState.Transform();
+
+            _errors.AddRange(childState.Errors.Select(o => $"In the included page \"{page.Name}\": {o}"));
 
             //If the included page cannot be shared between users, then neither can the page that includes it.
             if (childState.ProcessingInstructions.Contains(TwConstants.TwInstruction.NoCache)
@@ -641,6 +645,7 @@ namespace TightWiki.Engine
             }
 
             ErrorCount++;
+            _errors.Add(ex.Message);
             HtmlResult = WarningCard("Wiki Parser Exception", ex.Message);
         }
 
@@ -652,6 +657,7 @@ namespace TightWiki.Engine
             }
 
             ErrorCount++;
+            _errors.Add(value);
             _matchesStoredPerIteration++;
 
             var identifier = NewIdentiferTag();

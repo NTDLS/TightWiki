@@ -101,9 +101,24 @@
                 {
                     <a class="navbar-brand d-flex align-items-center gap-2" href="@WikiConfiguration.BasePath/">
                         <span class="site-branding d-inline-flex align-items-center gap-2">
-                            <img src="@Url.Content(WikiConfiguration.BrandImageSmall)"
-                                 alt="@WikiConfiguration.Name"
-                                 style="max-height: 28px;" />
+                            @{
+                                var lightBrandImage = WikiConfiguration.BrandImageForLightMode;
+                                var darkBrandImage = WikiConfiguration.BrandImageForDarkMode;
+                            }
+                            @if (!string.IsNullOrWhiteSpace(lightBrandImage))
+                            {
+                                <img class="@(lightBrandImage == darkBrandImage ? null : "tw-light-only")"
+                                     src="@Url.Content(lightBrandImage)"
+                                     alt="@WikiConfiguration.Name"
+                                     style="max-height: 28px;" />
+                            }
+                            @if (lightBrandImage != darkBrandImage)
+                            {
+                                <img class="tw-dark-only"
+                                     src="@Url.Content(darkBrandImage)"
+                                     alt="@WikiConfiguration.Name"
+                                     style="max-height: 28px;" />
+                            }
                             <span>@WikiConfiguration.Name</span>
                         </span>
                     </a>
